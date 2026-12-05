@@ -309,11 +309,21 @@
     }
 
     function openAddForm() {
-      document.getElementById('medicineForm').reset();
-      document.getElementById('medicineId').value = '';
-      document.getElementById('minQuantity').value = '5';
-      document.getElementById('formTitle').textContent = 'إضافة دواء جديد';
-      document.getElementById('medicineModal').classList.add('show');
+  alert('زر الإضافة يعمل');
+
+  const modal = document.getElementById('medicineModal');
+
+  if (!modal) {
+    alert('لم يتم العثور على نافذة إضافة الدواء');
+    return;
+  }
+
+  document.getElementById('medicineForm').reset();
+  document.getElementById('medicineId').value = '';
+  document.getElementById('minQuantity').value = '5';
+  document.getElementById('formTitle').textContent = 'إضافة دواء جديد';
+
+  modal.classList.add('show');
     }
 
     function closeMedicineForm() {
