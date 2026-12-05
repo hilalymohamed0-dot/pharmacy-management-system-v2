@@ -309,21 +309,11 @@
     }
 
     function openAddForm() {
-  alert('زر الإضافة يعمل');
-
-  const modal = document.getElementById('medicineModal');
-
-  if (!modal) {
-    alert('لم يتم العثور على نافذة إضافة الدواء');
-    return;
-  }
-
-  document.getElementById('medicineForm').reset();
-  document.getElementById('medicineId').value = '';
-  document.getElementById('minQuantity').value = '5';
-  document.getElementById('formTitle').textContent = 'إضافة دواء جديد';
-
-  modal.classList.add('show');
+      document.getElementById('medicineForm').reset();
+      document.getElementById('medicineId').value = '';
+      document.getElementById('minQuantity').value = '5';
+      document.getElementById('formTitle').textContent = 'إضافة دواء جديد';
+      document.getElementById('medicineModal').classList.add('show');
     }
 
     function closeMedicineForm() {
@@ -413,4 +403,141 @@
       if (currentFilter === 'expiry') filtered = filtered.filter(m => isNearExpiry(m.expiryDate));
       document.getElementById('inventoryCount').textContent = number(filtered.length) + ' صنف';
       if (!filtered.length) {
-        list.i
+        list.innerHTML = '<div class="empty">لا توجد أدوية مطابقة.<br>اضغط «إضافة» لتسجيل أول دواء في المستودع.</div>';
+        return;
+      }
+      list.innerHTML = filtered.map(m => {
+        const low = Number(m.quantity) <= Number(m.minQuantity);
+        const expired = m.expiryDate && new Date(m.expiryDate + 'T00:00:00') < new Date(new Date().toDateString());
+        const expiryTag = m.expiryDate ? (expired ? '<span class="tag expired">منتهي الصلاحية</span>' : isNearExpiry(m.expiryDate) ? '<span class="tag low">قريب الصلاحية</span>' : '') : '';
+        return `
+          <article class="medicine">
+            <div class="medicine-top">
+              <div>
+                <h3>${safeText(m.name)}</h3>
+                <div class="medicine-meta">${m.barcode ? 'الباركود: ' + safeText(m.barcode) + ' · ' : ''}${safeText(m.category || 'دون تصنيف')}</div>
+              </div>
+              <div style="text-align:left;display:flex;flex-direction:column;gap:5px;align-items:flex-end">
+                ${low ? '<span class="tag low">كمية منخفضة</span>' : '<span class="tag">متوفر</span>'}
+                ${expiryTag}
+              </div>
+            </div>
+            <div class="medicine-values">
+              <span>الكمية: <b>${number(m.quantity)}</b></span>
+              <span>الشراء: <b>${money(m.purchasePrice)}</b></span>
+              <span>البيع: <b>${money(m.salePrice)}</b></span>
+              ${m.expiryDate ? '<span>الصلاحية: <b>' + safeText(m.expiryDate) + '</b></span>' : ''}
+            </div>
+            <div class="medicine-meta">${m.supplier ? 'المورد: ' + safeText(m.supplier) : ''}</div>
+            <div class="medicine-buttons">
+              <button class="btn secondary small" onclick="editMedicine('${safeText(m.id)}')">تعديل</button>
+              <button class="btn danger small" onclick="deleteMedicine('${safeText(m.id)}')">حذف</button>
+            </div>
+          </article>`;
+      }).join('');
+    }
+
+    function deleteMedicine(id) {
+      const item = medicines.find(m => m.id === id);
+      if (!item) return;
+      if (!confirm('هل أنت متأكد من حذف الدواء: ' + item.name + '؟')) return;
+      medicines = medicines.filter(m => m.id !== id);
+      if (saveMedicines()) showToast('تم حذف الدواء.');
+    }
+
+    function renderDashboard() {
+      const units = medicines.reduce((sum, m) => sum + Number(m.quantity || 0), 0);
+      const stockValue = medicines.reduce((sum, m) => sum + Number(m.quantity || 0) * Number(m.purchasePrice || 0), 0);
+      const low = medicines.filter(m => Number(m.quantity) <= Number(m.minQuantity)).length;
+      const near = medicines.filter(m => isNearExpiry(m.expiryDate)).length;
+      document.getElementById('statCount').textContent = number(medicines.length);
+      document.getElementById('statUnits').textContent = number(units);
+      document.getElementById('statValue').textContent = money(stockValue);
+      document.getElementById('statLow').textContent = number(low);
+      document.getElementById('expiryNotice').textContent = near
+        ? 'تنبيه: يوجد ' + number(near) + ' دواء منتهي الصلاحية أو ستنتهي صلاحيته خلال 90 يوماً. راجع قسم المخزون.'
+        : 'لا توجد حالياً أدوية مسجلة ضمن تنبيه الصلاحية خلال 90 يوماً.';
+    }
+
+    function exportBackup() {
+      const payload = { app: 'pharmacy-management-system', version: 1, exportedAt: new Date().toISOString(), medicines };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url; a.download = 'pharmacy-backup-' + new Date().toISOString().slice(0,10) + '.json';
+      a.click(); URL.revokeObjectURL(url);
+      showToast('تم تجهيز ملف النسخة الاحتياطية.');
+    }
+
+    function importBackup(event) {
+      const file = event.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const data = JSON.parse(reader.result);
+          if (!data || data.app !== 'pharmacy-management-system' || !Array.isArray(data.medicines)) throw new Error('invalid');
+          if (!confirm('ستُستبدل قائمة الأدوية الحالية ببيانات النسخة الاحتياطية. هل تريد المتابعة؟')) return;
+          medicines = data.medicines;
+          if (saveMedicines()) showToast('تمت استعادة النسخة الاحتياطية.');
+        } catch (error) {
+          showToast('ملف النسخة الاحتياطية غير صالح.');
+        } finally {
+          event.target.value = '';
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    async function startScanner() {
+      const message = document.getElementById('scannerMessage');
+      const video = document.getElementById('scannerVideo');
+      document.getElementById('scannerModal').classList.add('show');
+      if (!('BarcodeDetector' in window) || !navigator.mediaDevices?.getUserMedia) {
+        message.textContent = 'المتصفح لا يدعم مسح الباركود بالكاميرا حالياً. يمكنك إدخال الرقم يدوياً في خانة الباركود.';
+        return;
+      }
+      try {
+        const detector = new BarcodeDetector();
+        scannerStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+        video.srcObject = scannerStream;
+        await video.play();
+        message.textContent = 'وجّه الكاميرا نحو الباركود.';
+        const scan = async () => {
+          if (!scannerStream) return;
+          try {
+            const codes = await detector.detect(video);
+            if (codes.length) {
+              document.getElementById('medicineBarcode').value = codes[0].rawValue;
+              stopScanner();
+              showToast('تم التقاط الباركود.');
+              return;
+            }
+          } catch (e) {}
+          scannerTimer = setTimeout(scan, 300);
+        };
+        scan();
+      } catch (error) {
+        message.textContent = 'تعذر تشغيل الكاميرا. تحقق من إذن الكاميرا أو أدخل الباركود يدوياً.';
+      }
+    }
+
+    function stopScanner() {
+      clearTimeout(scannerTimer);
+      if (scannerStream) scannerStream.getTracks().forEach(track => track.stop());
+      scannerStream = null;
+      const video = document.getElementById('scannerVideo');
+      video.pause();
+      video.srcObject = null;
+      document.getElementById('scannerModal').classList.remove('show');
+    }
+
+    window.addEventListener('online', () => document.getElementById('connectionStatus').textContent = '● متصل');
+    window.addEventListener('offline', () => document.getElementById('connectionStatus').textContent = '● دون إنترنت');
+    document.getElementById('connectionStatus').textContent = navigator.onLine ? '● متصل' : '● دون إنترنت';
+
+    renderDashboard();
+    renderInventory();
+  </script>
+</body>
+</html>
