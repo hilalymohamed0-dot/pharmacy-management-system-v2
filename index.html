@@ -1,0 +1,406 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#087f75">
+  <title>إدارة صيدليتي</title>
+  <style>
+    :root {
+      --primary: #087f75;
+      --primary-dark: #06665f;
+      --gold: #d6a642;
+      --bg: #f3f6f7;
+      --ink: #24343a;
+      --muted: #6b7b80;
+      --line: #e3ebeb;
+      --white: #fff;
+      --danger: #b42318;
+      --warning: #946200;
+      --shadow: 0 5px 20px #173b3b0d;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; background: var(--bg); color: var(--ink);
+      font-family: Tahoma, Arial, sans-serif; padding-bottom: 82px;
+    }
+    button, input, select, textarea { font: inherit; }
+    button { cursor: pointer; }
+    header {
+      color: white; padding: 23px 18px 20px;
+      background: linear-gradient(135deg, var(--primary), #075d59);
+      border-radius: 0 0 23px 23px;
+    }
+    .header-row { display:flex; justify-content:space-between; align-items:center; gap:12px; }
+    header h1 { margin:0 0 7px; font-size:22px; }
+    header p { margin:0; font-size:12px; opacity:.9; }
+    .offline-pill {
+      background:#ffffff20; border:1px solid #ffffff45; border-radius:30px;
+      padding:7px 10px; white-space:nowrap; font-size:11px;
+    }
+    main { padding:16px; max-width:760px; margin:auto; }
+    .page { display:none; }
+    .page.active { display:block; }
+    .section-heading {
+      display:flex; align-items:center; justify-content:space-between;
+      gap:10px; margin:7px 0 13px;
+    }
+    h2 { font-size:18px; margin:0; }
+    .muted { color:var(--muted); font-size:12px; line-height:1.7; }
+    .stats { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:11px; }
+    .card {
+      background:var(--white); padding:15px; border:1px solid var(--line);
+      border-radius:15px; box-shadow:var(--shadow);
+    }
+    .stat-icon { font-size:23px; margin-bottom:9px; }
+    .stat-label { color:var(--muted); font-size:12px; margin-bottom:7px; }
+    .stat-value { color:var(--primary); font-weight:bold; font-size:18px; overflow-wrap:anywhere; }
+    .actions { display:flex; flex-wrap:wrap; gap:8px; }
+    .btn {
+      border:0; border-radius:11px; padding:11px 14px; font-weight:bold;
+      background:var(--primary); color:white;
+    }
+    .btn:hover { background:var(--primary-dark); }
+    .btn.secondary { background:#e8f3f1; color:var(--primary-dark); }
+    .btn.light { background:white; color:var(--ink); border:1px solid var(--line); }
+    .btn.danger { background:#fff0ee; color:var(--danger); }
+    .btn.small { padding:8px 10px; font-size:12px; }
+    .quick-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; margin-top:14px; }
+    .quick {
+      background:white; border:1px solid var(--line); border-radius:14px;
+      padding:16px 10px; text-align:center; color:var(--ink);
+    }
+    .quick span { display:block; font-size:24px; margin-bottom:7px; }
+    .notice {
+      background:#fff8e7; border:1px solid #f1dfb1; color:#765414;
+      border-radius:13px; padding:13px; margin-top:14px; font-size:12px; line-height:1.8;
+    }
+    .toolbar { display:flex; gap:8px; margin:12px 0; }
+    .toolbar input { flex:1; min-width:0; }
+    input, select, textarea {
+      width:100%; border:1px solid #dce5e5; border-radius:10px;
+      background:white; padding:12px; color:var(--ink); outline:none;
+    }
+    input:focus, select:focus, textarea:focus { border-color:var(--primary); box-shadow:0 0 0 3px #087f7518; }
+    label { display:block; font-size:12px; font-weight:bold; margin:0 0 6px; color:#42565a; }
+    .form-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
+    .field { min-width:0; }
+    .field.full { grid-column:1/-1; }
+    .form-card { background:white; padding:15px; border:1px solid var(--line); border-radius:15px; }
+    .form-actions { display:flex; gap:8px; margin-top:15px; }
+    .form-actions button { flex:1; }
+    .list { display:grid; gap:10px; }
+    .medicine {
+      background:white; border:1px solid var(--line); border-radius:14px; padding:13px;
+      box-shadow:var(--shadow);
+    }
+    .medicine-top { display:flex; justify-content:space-between; align-items:flex-start; gap:10px; }
+    .medicine h3 { margin:0 0 5px; font-size:15px; }
+    .medicine-meta { color:var(--muted); font-size:11px; line-height:1.8; }
+    .medicine-values { display:flex; flex-wrap:wrap; gap:7px 14px; margin-top:9px; font-size:12px; }
+    .tag { display:inline-block; padding:4px 8px; border-radius:20px; font-size:10px; background:#eaf4f2; color:var(--primary-dark); }
+    .tag.low { background:#fff4db; color:var(--warning); }
+    .tag.expired { background:#ffedeb; color:var(--danger); }
+    .medicine-buttons { display:flex; gap:6px; margin-top:10px; }
+    .medicine-buttons button { flex:1; }
+    .empty {
+      text-align:center; background:white; padding:28px 15px; border:1px dashed #cbd9d9;
+      border-radius:14px; color:var(--muted); line-height:1.9; font-size:13px;
+    }
+    .bottom-nav {
+      position:fixed; z-index:5; bottom:0; right:0; left:0; display:flex;
+      justify-content:space-around; gap:3px; background:white;
+      border-top:1px solid var(--line); padding:9px 3px calc(9px + env(safe-area-inset-bottom));
+    }
+    .bottom-nav button {
+      border:0; background:none; color:var(--muted); font-size:10px; min-width:0; flex:1;
+    }
+    .bottom-nav button span { display:block; font-size:20px; margin-bottom:3px; }
+    .bottom-nav button.active { color:var(--primary); font-weight:bold; }
+    .modal {
+      display:none; position:fixed; z-index:10; inset:0; background:#10252688;
+      padding:15px; overflow:auto; align-items:flex-start; justify-content:center;
+    }
+    .modal.show { display:flex; }
+    .modal-box {
+      width:100%; max-width:560px; background:var(--bg); border-radius:17px;
+      padding:15px; margin:auto;
+    }
+    .modal-head { display:flex; justify-content:space-between; align-items:center; margin-bottom:14px; }
+    .icon-btn { border:0; background:#e8eeee; border-radius:9px; padding:8px 11px; }
+    .camera-box video { width:100%; border-radius:12px; background:#111; margin:10px 0; }
+    .toast {
+      position:fixed; z-index:20; bottom:88px; left:50%; transform:translateX(-50%);
+      background:#203b3b; color:white; padding:11px 16px; border-radius:30px;
+      font-size:12px; display:none; max-width:90%; text-align:center;
+    }
+    .backup-row { display:flex; flex-wrap:wrap; gap:8px; margin-top:12px; }
+    @media (max-width:380px) {
+      .form-grid { grid-template-columns:1fr; }
+      .field.full { grid-column:auto; }
+      .stat-value { font-size:16px; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="header-row">
+      <div>
+        <h1>💊 إدارة صيدليتي</h1>
+        <p>إدارة المخزون والأدوية والمبيعات</p>
+      </div>
+      <div class="offline-pill" id="connectionStatus">● وضع محلي</div>
+    </div>
+  </header>
+
+  <main>
+    <section class="page active" id="page-home">
+      <div class="section-heading"><h2>لوحة التحكم</h2><span class="muted">ملخص المخزون</span></div>
+      <div class="stats">
+        <div class="card"><div class="stat-icon">💊</div><div class="stat-label">عدد أصناف الأدوية</div><div class="stat-value" id="statCount">0</div></div>
+        <div class="card"><div class="stat-icon">📦</div><div class="stat-label">إجمالي الوحدات</div><div class="stat-value" id="statUnits">0</div></div>
+        <div class="card"><div class="stat-icon">💰</div><div class="stat-label">قيمة المخزون بسعر الشراء</div><div class="stat-value" id="statValue">0 ل.س</div></div>
+        <div class="card"><div class="stat-icon">⚠️</div><div class="stat-label">أدوية منخفضة الكمية</div><div class="stat-value" id="statLow">0</div></div>
+      </div>
+      <div class="notice" id="expiryNotice">سيظهر هنا تنبيه الأدوية القريبة من انتهاء الصلاحية.</div>
+      <h2 style="font-size:16px;margin:20px 0 10px">الوصول السريع</h2>
+      <div class="quick-grid">
+        <button class="quick" onclick="openAddForm()"><span>➕</span>إضافة دواء</button>
+        <button class="quick" onclick="showPage('inventory')"><span>📋</span>عرض المخزون</button>
+      </div>
+      <div class="notice">تنبيه: البيانات في هذه النسخة تُحفظ على هذا المتصفح والهاتف فقط. لم تتم إضافة المزامنة السحابية بعد.</div>
+    </section>
+
+    <section class="page" id="page-inventory">
+      <div class="section-heading">
+        <div><h2>الأدوية والمستودع</h2><div class="muted" id="inventoryCount">0 صنف</div></div>
+        <button class="btn" onclick="openAddForm()">＋ إضافة</button>
+      </div>
+      <div class="toolbar">
+        <input id="searchInput" type="search" placeholder="ابحث باسم الدواء أو الباركود..." oninput="renderInventory()">
+      </div>
+      <div class="actions" style="margin-bottom:12px">
+        <button class="btn secondary small" onclick="setFilter('all')">كل الأدوية</button>
+        <button class="btn secondary small" onclick="setFilter('low')">منخفضة الكمية</button>
+        <button class="btn secondary small" onclick="setFilter('expiry')">قريبة الصلاحية</button>
+      </div>
+      <div class="list" id="medicineList"></div>
+    </section>
+
+    <section class="page" id="page-backup">
+      <div class="section-heading"><h2>النسخ الاحتياطي</h2></div>
+      <div class="form-card">
+        <p class="muted">أنشئ نسخة احتياطية من بيانات الأدوية واحفظها في مكان آمن. استعادة النسخة تستبدل قائمة الأدوية الحالية.</p>
+        <div class="backup-row">
+          <button class="btn" onclick="exportBackup()">تنزيل نسخة احتياطية</button>
+          <button class="btn secondary" onclick="document.getElementById('backupFile').click()">استعادة نسخة</button>
+          <input id="backupFile" type="file" accept="application/json,.json" hidden onchange="importBackup(event)">
+        </div>
+      </div>
+      <div class="notice">احفظ النسخة الاحتياطية بشكل دوري. لا تعتمد على بقاء البيانات في المتصفح وحده، فقد تُحذف عند مسح بيانات المتصفح أو تغيير الهاتف.</div>
+    </section>
+  </main>
+
+  <nav class="bottom-nav">
+    <button class="active" data-page="home" onclick="showPage('home')"><span>🏠</span>الرئيسية</button>
+    <button data-page="inventory" onclick="showPage('inventory')"><span>💊</span>المخزون</button>
+    <button onclick="openAddForm()"><span>➕</span>إضافة</button>
+    <button data-page="backup" onclick="showPage('backup')"><span>🗂️</span>النسخ</button>
+  </nav>
+
+  <div class="modal" id="medicineModal">
+    <div class="modal-box">
+      <div class="modal-head">
+        <h2 id="formTitle">إضافة دواء جديد</h2>
+        <button class="icon-btn" onclick="closeMedicineForm()">✕</button>
+      </div>
+      <form id="medicineForm">
+        <input type="hidden" id="medicineId">
+        <div class="form-grid">
+          <div class="field full"><label for="medicineName">اسم الدواء *</label><input id="medicineName" required maxlength="100" placeholder="مثال: Paracetamol 500mg"></div>
+          <div class="field"><label for="medicineBarcode">الباركود</label><input id="medicineBarcode" maxlength="80" placeholder="أدخل أو امسح الباركود"></div>
+          <div class="field" style="display:flex;align-items:end"><button type="button" class="btn secondary" style="width:100%" onclick="startScanner()">📷 مسح بالكاميرا</button></div>
+          <div class="field"><label for="medicineCategory">التصنيف</label><input id="medicineCategory" maxlength="60" placeholder="مسكنات، مضادات..."></div>
+          <div class="field"><label for="medicineSupplier">الشركة / المورد</label><input id="medicineSupplier" maxlength="100" placeholder="اسم الشركة أو المورد"></div>
+          <div class="field"><label for="purchasePrice">سعر الشراء (ل.س) *</label><input id="purchasePrice" type="number" min="0" step="1" required inputmode="decimal"></div>
+          <div class="field"><label for="salePrice">سعر البيع (ل.س) *</label><input id="salePrice" type="number" min="0" step="1" required inputmode="decimal"></div>
+          <div class="field"><label for="quantity">الكمية الحالية *</label><input id="quantity" type="number" min="0" step="1" required inputmode="numeric"></div>
+          <div class="field"><label for="minQuantity">حد التنبيه عند الكمية</label><input id="minQuantity" type="number" min="0" step="1" value="5" inputmode="numeric"></div>
+          <div class="field full"><label for="expiryDate">تاريخ انتهاء الصلاحية</label><input id="expiryDate" type="date"></div>
+          <div class="field full"><label for="medicineNotes">ملاحظات</label><textarea id="medicineNotes" rows="2" maxlength="300" placeholder="ملاحظات اختيارية"></textarea></div>
+        </div>
+        <div class="form-actions">
+          <button type="button" class="btn light" onclick="closeMedicineForm()">إلغاء</button>
+          <button type="submit" class="btn">حفظ الدواء</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div class="modal" id="scannerModal">
+    <div class="modal-box camera-box">
+      <div class="modal-head"><h2>مسح الباركود</h2><button class="icon-btn" onclick="stopScanner()">✕</button></div>
+      <p class="muted" id="scannerMessage">وجّه الكاميرا نحو الباركود.</p>
+      <video id="scannerVideo" playsinline muted></video>
+      <button class="btn light" style="width:100%" onclick="stopScanner()">إغلاق الكاميرا</button>
+    </div>
+  </div>
+  <div class="toast" id="toast"></div>
+
+  <script>
+    const STORAGE_KEY = 'pharmacy_inventory_v1';
+    let medicines = loadMedicines();
+    let currentFilter = 'all';
+    let scannerStream = null;
+    let scannerTimer = null;
+
+    function loadMedicines() {
+      try {
+        const saved = localStorage.getItem(STORAGE_KEY);
+        const parsed = saved ? JSON.parse(saved) : [];
+        return Array.isArray(parsed) ? parsed : [];
+      } catch (error) {
+        return [];
+      }
+    }
+
+    function saveMedicines() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(medicines));
+        renderDashboard();
+        renderInventory();
+        return true;
+      } catch (error) {
+        showToast('تعذر الحفظ. قد تكون مساحة التخزين ممتلئة.');
+        return false;
+      }
+    }
+
+    function money(value) {
+      return new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 }).format(Number(value) || 0) + ' ل.س';
+    }
+
+    function number(value) {
+      return new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 }).format(Number(value) || 0);
+    }
+
+    function safeText(value) {
+      return String(value ?? '').replace(/[&<>"']/g, char => ({
+        '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'
+      }[char]));
+    }
+
+    function showToast(message) {
+      const toast = document.getElementById('toast');
+      toast.textContent = message;
+      toast.style.display = 'block';
+      clearTimeout(showToast.timer);
+      showToast.timer = setTimeout(() => toast.style.display = 'none', 2600);
+    }
+
+    function showPage(page) {
+      document.querySelectorAll('.page').forEach(el => el.classList.remove('active'));
+      document.getElementById('page-' + page).classList.add('active');
+      document.querySelectorAll('.bottom-nav button[data-page]').forEach(el => {
+        el.classList.toggle('active', el.dataset.page === page);
+      });
+      if (page === 'inventory') renderInventory();
+      if (page === 'home') renderDashboard();
+    }
+
+    function openAddForm() {
+      document.getElementById('medicineForm').reset();
+      document.getElementById('medicineId').value = '';
+      document.getElementById('minQuantity').value = '5';
+      document.getElementById('formTitle').textContent = 'إضافة دواء جديد';
+      document.getElementById('medicineModal').classList.add('show');
+    }
+
+    function closeMedicineForm() {
+      document.getElementById('medicineModal').classList.remove('show');
+    }
+
+    function editMedicine(id) {
+      const item = medicines.find(m => m.id === id);
+      if (!item) return;
+      document.getElementById('medicineId').value = item.id;
+      document.getElementById('medicineName').value = item.name || '';
+      document.getElementById('medicineBarcode').value = item.barcode || '';
+      document.getElementById('medicineCategory').value = item.category || '';
+      document.getElementById('medicineSupplier').value = item.supplier || '';
+      document.getElementById('purchasePrice').value = item.purchasePrice ?? 0;
+      document.getElementById('salePrice').value = item.salePrice ?? 0;
+      document.getElementById('quantity').value = item.quantity ?? 0;
+      document.getElementById('minQuantity').value = item.minQuantity ?? 5;
+      document.getElementById('expiryDate').value = item.expiryDate || '';
+      document.getElementById('medicineNotes').value = item.notes || '';
+      document.getElementById('formTitle').textContent = 'تعديل بيانات الدواء';
+      document.getElementById('medicineModal').classList.add('show');
+    }
+
+    document.getElementById('medicineForm').addEventListener('submit', function(event) {
+      event.preventDefault();
+      const id = document.getElementById('medicineId').value;
+      const name = document.getElementById('medicineName').value.trim();
+      const barcode = document.getElementById('medicineBarcode').value.trim();
+      const purchasePrice = Number(document.getElementById('purchasePrice').value);
+      const salePrice = Number(document.getElementById('salePrice').value);
+      const quantity = Number(document.getElementById('quantity').value);
+      const minQuantity = Number(document.getElementById('minQuantity').value || 0);
+
+      if (!name) return showToast('يرجى إدخال اسم الدواء.');
+      if (![purchasePrice, salePrice, quantity, minQuantity].every(v => Number.isFinite(v) && v >= 0)) {
+        return showToast('تحقق من الأسعار والكميات المدخلة.');
+      }
+      const duplicate = medicines.find(m => m.barcode && barcode && m.barcode === barcode && m.id !== id);
+      if (duplicate) return showToast('هذا الباركود مسجل لدواء آخر.');
+
+      const old = medicines.find(m => m.id === id);
+      const item = {
+        id: id || (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random()),
+        name, barcode,
+        category: document.getElementById('medicineCategory').value.trim(),
+        supplier: document.getElementById('medicineSupplier').value.trim(),
+        purchasePrice, salePrice, quantity, minQuantity,
+        expiryDate: document.getElementById('expiryDate').value,
+        notes: document.getElementById('medicineNotes').value.trim(),
+        createdAt: old?.createdAt || new Date().toISOString(),
+        updatedAt: new Date().toISOString()
+      };
+
+      if (old) medicines = medicines.map(m => m.id === id ? item : m);
+      else medicines.push(item);
+
+      if (saveMedicines()) {
+        closeMedicineForm();
+        showToast(old ? 'تم تحديث بيانات الدواء.' : 'تمت إضافة الدواء وحفظه على الهاتف.');
+        showPage('inventory');
+      }
+    });
+
+    function setFilter(filter) {
+      currentFilter = filter;
+      renderInventory();
+    }
+
+    function isNearExpiry(dateString) {
+      if (!dateString) return false;
+      const today = new Date();
+      today.setHours(0,0,0,0);
+      const expiry = new Date(dateString + 'T00:00:00');
+      const days = (expiry - today) / 86400000;
+      return days <= 90;
+    }
+
+    function renderInventory() {
+      const list = document.getElementById('medicineList');
+      const query = (document.getElementById('searchInput')?.value || '').trim().toLowerCase();
+      let filtered = medicines.filter(m =>
+        (String(m.name || '').toLowerCase().includes(query) ||
+         String(m.barcode || '').toLowerCase().includes(query))
+      );
+      if (currentFilter === 'low') filtered = filtered.filter(m => Number(m.quantity) <= Number(m.minQuantity));
+      if (currentFilter === 'expiry') filtered = filtered.filter(m => isNearExpiry(m.expiryDate));
+      document.getElementById('inventoryCount').textContent = number(filtered.length) + ' صنف';
+      if (!filtered.length) {
+        list.i
