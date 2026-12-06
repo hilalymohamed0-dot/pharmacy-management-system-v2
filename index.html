@@ -323,7 +323,15 @@
   <div class="modal" id="checkoutModal">
     <div class="modal-box">
       <div class="modal-head"><h2>إتمام الفاتورة</h2><button class="icon-btn" onclick="closeCheckout()">✕</button></div>
-      <div class="card" style="margin-bottom:12px"><div class="muted">إجمالي الفاتورة بعد الخصم</div><div class="stat-value" id="checkoutTotal">0 ل.س</div></div>
+      <div class="card" style="margin-bottom:12px">
+        <div class="muted">المجموع قبل الخصم</div><div id="checkoutSubtotal" style="font-weight:700;margin-bottom:8px">0 ل.س</div>
+        <div class="form-grid">
+          <div class="field"><label for="discountType">نوع الخصم</label><select id="discountType" onchange="updateCheckoutTotal()"><option value="amount">مبلغ ثابت (ل.س)</option><option value="percent">نسبة مئوية (%)</option></select></div>
+          <div class="field"><label for="discountValue">قيمة الخصم</label><input id="discountValue" type="number" min="0" step="1" value="0" inputmode="decimal" oninput="updateCheckoutTotal()"></div>
+        </div>
+        <div class="muted" style="margin-top:8px">قيمة الخصم: <b id="checkoutDiscount">0 ل.س</b></div>
+        <div class="muted" style="margin-top:6px">الإجمالي النهائي بعد الخصم</div><div class="stat-value" id="checkoutTotal">0 ل.س</div>
+      </div>
       <div class="form-grid">
         <div class="field full"><label for="checkoutMethod">طريقة الدفع</label><select id="checkoutMethod" onchange="toggleCreditFields()"><option value="cash">نقدي</option><option value="credit">آجل / دين</option></select></div>
         <div class="field full" id="customerNameField" style="display:none"><label for="checkoutCustomer">اسم الزبون *</label><input id="checkoutCustomer" maxlength="100" placeholder="اسم الزبون"></div>
@@ -724,7 +732,7 @@
       const list = document.getElementById('salesList');
       list.innerHTML = ts.length ? ts.slice().reverse().map(x => {
         const t = new Date(x.date).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
-        return `<div class="sale-row"><b>${t}</b> · <b>${money(x.total)}</b><br>${x.items.map(i => safeText(i.name) + ' × ' + number(i.qty)).join('، ')}
+        return `<div class="sale-row"><b>${t}</b> · <b>${money(x.total)}</b>${Number(x.discountAmount || 0) > 0 ? `<div class="muted">قبل الخصم: ${money(x.subtotal ?? x.total + x.discountAmount)} · الخصم: ${money(x.discountAmount)}</div>` : ''}<br>${x.items.map(i => safeText(i.name) + ' × ' + number(i.qty)).join('، ')}
           <br><button class="btn danger small" style="margin-top:6px" onclick="cancelSale('${safeText(x.id)}')">إلغاء البيع وإرجاع الكمية</button></div>`;
       }).join('') : '<div class="muted">لا توجد مبيعات اليوم بعد.</div>';
     }
@@ -739,9 +747,37 @@
       document.getElementById('checkoutCustomer').value = '';
       document.getElementById('checkoutPhone').value = '';
       document.getElementById('checkoutPaid').value = '0';
-      document.getElementById('checkoutTotal').textContent = money(cartTotal());
+      document.getElementById('discountType').value = 'amount';
+      document.getElementById('discountValue').value = '0';
+      updateCheckoutTotal();
       toggleCreditFields();
       document.getElementById('checkoutModal').classList.add('show');
+    }
+
+    function calculateDiscount(subtotal, type, rawValue) {
+      const value = Number(rawValue || 0);
+      if (!Number.isFinite(value) || value < 0) return null;
+      if (type === 'percent') {
+        if (value > 100) return null;
+        return Math.min(subtotal, Math.round(subtotal * value / 100));
+      }
+      if (value > subtotal) return null;
+      return Math.round(value);
+    }
+
+    function updateCheckoutTotal() {
+      const subtotal = cartTotal();
+      const type = document.getElementById('discountType').value;
+      const rawValue = document.getElementById('discountValue').value;
+      const discount = calculateDiscount(subtotal, type, rawValue);
+      document.getElementById('checkoutSubtotal').textContent = money(subtotal);
+      if (discount === null) {
+        document.getElementById('checkoutDiscount').textContent = 'قيمة غير صحيحة';
+        document.getElementById('checkoutTotal').textContent = '—';
+        return;
+      }
+      document.getElementById('checkoutDiscount').textContent = money(discount);
+      document.getElementById('checkoutTotal').textContent = money(subtotal - discount);
     }
 
     function toggleCreditFields() {
@@ -768,14 +804,20 @@
         const m = medicines.find(x => x.id === l.id);
         return { id: m.id, name: m.name, qty: l.qty, price: Number(m.salePrice), cost: Number(m.purchasePrice) };
       });
-      const total = items.reduce((t, i) => t + i.price * i.qty, 0);
-      const profit = items.reduce((t, i) => t + (i.price - i.cost) * i.qty, 0);
+      const subtotal = items.reduce((t, i) => t + i.price * i.qty, 0);
+      const discountType = document.getElementById('discountType').value;
+      const discountValue = Number(document.getElementById('discountValue').value || 0);
+      const discountAmount = calculateDiscount(subtotal, discountType, discountValue);
+      if (discountAmount === null) return showToast(discountType === 'percent' ? 'النسبة يجب أن تكون بين 0 و100.' : 'الخصم يجب ألا يتجاوز إجمالي الفاتورة.');
+      const total = subtotal - discountAmount;
+      const grossProfit = items.reduce((t, i) => t + (i.price - i.cost) * i.qty, 0);
+      const profit = grossProfit - discountAmount;
       const paid = method === 'cash' ? total : paidInput;
       if (!Number.isFinite(paid) || paid < 0 || paid > total) return showToast('المبلغ المدفوع يجب أن يكون بين صفر وإجمالي الفاتورة.');
       const now = new Date().toISOString();
       const sale = {
         id: crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random(),
-        date: now, items, total, profit, paymentMethod: method,
+        date: now, items, subtotal, discountType, discountValue, discountAmount, total, profit, paymentMethod: method,
         customerName: method === 'credit' ? customer : '', customerPhone: method === 'credit' ? phone : '',
         paid, remaining: total - paid,
         payments: paid > 0 && method === 'credit' ? [{ id: String(Date.now()), date: now, amount: paid, note: 'دفعة عند إنشاء الفاتورة' }] : []
