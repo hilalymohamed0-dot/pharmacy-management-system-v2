@@ -135,6 +135,20 @@
       font-size:12px; display:none; max-width:90%; text-align:center;
     }
     .backup-row { display:flex; flex-wrap:wrap; gap:8px; margin-top:12px; }
+    .sell-hit { display:flex; justify-content:space-between; align-items:center; gap:10px; width:100%; text-align:right;
+      background:white; border:1px solid var(--line); border-radius:12px; padding:11px 12px; color:var(--ink); }
+    .sell-hit:disabled { opacity:.5; }
+    .sell-hit b { font-size:14px; }
+    .sell-hit .price { color:var(--primary); font-weight:bold; white-space:nowrap; }
+    .cart-row { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:10px 0; border-bottom:1px solid var(--line); }
+    .cart-row:last-of-type { border-bottom:0; }
+    .cart-name { flex:1; min-width:0; font-size:13px; line-height:1.6; }
+    .qty-box { display:flex; align-items:center; gap:6px; }
+    .qty-box button { width:32px; height:32px; border:0; border-radius:9px; background:#e8f3f1; color:var(--primary-dark); font-weight:bold; font-size:16px; }
+    .qty-box span { min-width:24px; text-align:center; font-weight:bold; }
+    .cart-total { display:flex; justify-content:space-between; font-size:17px; font-weight:bold; margin:12px 0 4px; color:var(--primary-dark); }
+    .sale-row { padding:10px 0; border-bottom:1px solid var(--line); font-size:12px; line-height:1.8; }
+    .sale-row:last-child { border-bottom:0; }
     @media (max-width:380px) {
       .form-grid { grid-template-columns:1fr; }
       .field.full { grid-column:auto; }
@@ -161,10 +175,13 @@
         <div class="card"><div class="stat-icon">📦</div><div class="stat-label">إجمالي الوحدات</div><div class="stat-value" id="statUnits">0</div></div>
         <div class="card"><div class="stat-icon">💰</div><div class="stat-label">قيمة المخزون بسعر الشراء</div><div class="stat-value" id="statValue">0 ل.س</div></div>
         <div class="card"><div class="stat-icon">⚠️</div><div class="stat-label">أدوية منخفضة الكمية</div><div class="stat-value" id="statLow">0</div></div>
+        <div class="card"><div class="stat-icon">🛒</div><div class="stat-label">مبيعات اليوم</div><div class="stat-value" id="statSales">0 ل.س</div></div>
+        <div class="card"><div class="stat-icon">📈</div><div class="stat-label">ربح اليوم</div><div class="stat-value" id="statProfit">0 ل.س</div></div>
       </div>
       <div class="notice" id="expiryNotice">سيظهر هنا تنبيه الأدوية القريبة من انتهاء الصلاحية.</div>
       <h2 style="font-size:16px;margin:20px 0 10px">الوصول السريع</h2>
       <div class="quick-grid">
+        <button class="quick" onclick="showPage('sell')"><span>🛒</span>بيع دواء</button>
         <button class="quick" onclick="openAddForm()"><span>➕</span>إضافة دواء</button>
         <button class="quick" onclick="showPage('inventory')"><span>📋</span>عرض المخزون</button>
       </div>
@@ -187,6 +204,21 @@
       <div class="list" id="medicineList"></div>
     </section>
 
+    <section class="page" id="page-sell">
+      <div class="section-heading"><h2>البيع</h2><span class="muted" id="sellToday"></span></div>
+      <div class="toolbar">
+        <input id="sellSearch" type="search" placeholder="امسح الباركود أو اكتب اسم الدواء..." autocomplete="off" oninput="renderSellResults()" onkeydown="sellKey(event)">
+        <button class="btn secondary" onclick="startScanner('sell')">📷</button>
+      </div>
+      <div class="list" id="sellResults"></div>
+      <div class="card" style="margin-top:14px">
+        <h2 style="font-size:16px;margin-bottom:6px">🧾 فاتورة البيع</h2>
+        <div id="cartBox"></div>
+      </div>
+      <div class="section-heading" style="margin-top:20px"><h2 style="font-size:16px">مبيعات اليوم</h2><span class="muted" id="salesCount"></span></div>
+      <div class="card" id="salesList"></div>
+    </section>
+
     <section class="page" id="page-backup">
       <div class="section-heading"><h2>النسخ الاحتياطي</h2></div>
       <div class="form-card">
@@ -203,6 +235,7 @@
 
   <nav class="bottom-nav">
     <button class="active" data-page="home" onclick="showPage('home')"><span>🏠</span>الرئيسية</button>
+    <button data-page="sell" onclick="showPage('sell')"><span>🛒</span>البيع</button>
     <button data-page="inventory" onclick="showPage('inventory')"><span>💊</span>المخزون</button>
     <button onclick="openAddForm()"><span>➕</span>إضافة</button>
     <button data-page="backup" onclick="showPage('backup')"><span>🗂️</span>النسخ</button>
@@ -249,7 +282,11 @@
 
   <script>
     const STORAGE_KEY = 'pharmacy_inventory_v1';
+    const SALES_KEY = 'pharmacy_sales_v1';
     let medicines = loadMedicines();
+    let sales = loadSales();
+    let cart = [];
+    let scanTarget = 'form';
     let currentFilter = 'all';
     let scannerStream = null;
     let scannerTimer = null;
@@ -264,11 +301,32 @@
       }
     }
 
+    function loadSales() {
+      try {
+        const saved = localStorage.getItem(SALES_KEY);
+        const parsed = saved ? JSON.parse(saved) : [];
+        return Array.isArray(parsed) ? parsed : [];
+      } catch (error) {
+        return [];
+      }
+    }
+
+    function saveSales() {
+      try {
+        localStorage.setItem(SALES_KEY, JSON.stringify(sales));
+        return true;
+      } catch (error) {
+        showToast('تعذر حفظ المبيعات. قد تكون مساحة التخزين ممتلئة.');
+        return false;
+      }
+    }
+
     function saveMedicines() {
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(medicines));
         renderDashboard();
         renderInventory();
+        renderSell();
         return true;
       } catch (error) {
         showToast('تعذر الحفظ. قد تكون مساحة التخزين ممتلئة.');
@@ -306,6 +364,7 @@
       });
       if (page === 'inventory') renderInventory();
       if (page === 'home') renderDashboard();
+      if (page === 'sell') { renderSell(); setTimeout(() => document.getElementById('sellSearch').focus(), 50); }
     }
 
     function openAddForm() {
@@ -454,13 +513,161 @@
       document.getElementById('statUnits').textContent = number(units);
       document.getElementById('statValue').textContent = money(stockValue);
       document.getElementById('statLow').textContent = number(low);
+      const ts = todaySales();
+      document.getElementById('statSales').textContent = money(ts.reduce((t, x) => t + Number(x.total || 0), 0));
+      document.getElementById('statProfit').textContent = money(ts.reduce((t, x) => t + Number(x.profit || 0), 0));
       document.getElementById('expiryNotice').textContent = near
         ? 'تنبيه: يوجد ' + number(near) + ' دواء منتهي الصلاحية أو ستنتهي صلاحيته خلال 90 يوماً. راجع قسم المخزون.'
         : 'لا توجد حالياً أدوية مسجلة ضمن تنبيه الصلاحية خلال 90 يوماً.';
     }
 
+    function todayKey(d) {
+      const x = d ? new Date(d) : new Date();
+      return new Date(x - x.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+    }
+
+    function todaySales() {
+      const k = todayKey();
+      return sales.filter(x => todayKey(x.date) === k);
+    }
+
+    function norm(v) {
+      return String(v || '').toLowerCase()
+        .replace(/[\u064B-\u065F\u0670\u0640]/g, '')
+        .replace(/[أإآٱ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه')
+        .replace(/[٠-٩]/g, c => c.charCodeAt(0) - 1632)
+        .trim();
+    }
+
+    function findSellMatches(q) {
+      const n = norm(q);
+      if (!n) return [];
+      return medicines.filter(m => norm(m.name).includes(n) || norm(m.barcode).includes(n))
+        .sort((a, b) => {
+          const as = norm(a.name).startsWith(n) ? 0 : 1, bs = norm(b.name).startsWith(n) ? 0 : 1;
+          return as - bs || String(a.name).localeCompare(String(b.name));
+        });
+    }
+
+    function renderSellResults() {
+      const box = document.getElementById('sellResults');
+      const q = document.getElementById('sellSearch').value;
+      if (!q.trim()) { box.innerHTML = ''; return; }
+      const found = findSellMatches(q).slice(0, 8);
+      if (!found.length) { box.innerHTML = '<div class="empty">لا يوجد دواء بهذا الاسم أو الباركود.</div>'; return; }
+      box.innerHTML = found.map(m => {
+        const out = Number(m.quantity) <= 0;
+        return `<button class="sell-hit" ${out ? 'disabled' : ''} onclick="addToCart('${safeText(m.id)}', true)">
+          <span><b>${safeText(m.name)}</b><br><span class="muted">${out ? 'نفد من المخزون' : 'المتوفر: ' + number(m.quantity)}${m.expiryDate ? ' · الصلاحية: ' + safeText(m.expiryDate) : ''}</span></span>
+          <span class="price">${money(m.salePrice)}</span></button>`;
+      }).join('');
+    }
+
+    function sellKey(event) {
+      if (event.key !== 'Enter') return;
+      event.preventDefault();
+      const q = event.target.value.trim();
+      if (!q) return;
+      handleBarcode(q, true);
+    }
+
+    function handleBarcode(code, fromTyping) {
+      const exact = medicines.find(m => m.barcode && m.barcode === code);
+      if (exact) { addToCart(exact.id, true); return; }
+      const found = findSellMatches(code);
+      if (fromTyping && found.length === 1) { addToCart(found[0].id, true); return; }
+      const input = document.getElementById('sellSearch');
+      input.value = code; renderSellResults();
+      if (!found.length) showToast('هذا الباركود غير مسجل في المخزون.');
+    }
+
+    function addToCart(id, clear) {
+      const m = medicines.find(x => x.id === id);
+      if (!m) return;
+      const line = cart.find(x => x.id === id);
+      const have = line ? line.qty : 0;
+      if (have + 1 > Number(m.quantity)) { showToast('الكمية المتوفرة من ' + m.name + ' هي ' + number(m.quantity) + ' فقط.'); return; }
+      if (m.expiryDate && new Date(m.expiryDate + 'T00:00:00') < new Date(new Date().toDateString())) {
+        if (!confirm('تنبيه: هذا الدواء منتهي الصلاحية (' + m.expiryDate + '). هل تريد بيعه؟')) return;
+      }
+      if (line) line.qty++; else cart.push({ id, qty: 1 });
+      if (clear) { const i = document.getElementById('sellSearch'); i.value = ''; i.focus(); }
+      renderSell();
+    }
+
+    function changeQty(id, delta) {
+      const line = cart.find(x => x.id === id);
+      const m = medicines.find(x => x.id === id);
+      if (!line || !m) return;
+      const next = line.qty + delta;
+      if (next > Number(m.quantity)) { showToast('الكمية المتوفرة ' + number(m.quantity) + ' فقط.'); return; }
+      if (next <= 0) cart = cart.filter(x => x.id !== id); else line.qty = next;
+      renderSell();
+    }
+
+    function clearCart() { cart = []; renderSell(); }
+
+    function cartTotal() {
+      return cart.reduce((t, l) => { const m = medicines.find(x => x.id === l.id); return t + (m ? Number(m.salePrice) * l.qty : 0); }, 0);
+    }
+
+    function renderSell() {
+      if (!document.getElementById('cartBox')) return;
+      cart = cart.filter(l => medicines.some(m => m.id === l.id));
+      const box = document.getElementById('cartBox');
+      if (!cart.length) {
+        box.innerHTML = '<div class="muted" style="padding:6px 0">الفاتورة فارغة. امسح الباركود أو ابحث عن دواء لإضافته.</div>';
+      } else {
+        box.innerHTML = cart.map(l => {
+          const m = medicines.find(x => x.id === l.id);
+          return `<div class="cart-row"><div class="cart-name"><b>${safeText(m.name)}</b><br><span class="muted">${money(m.salePrice)} × ${number(l.qty)} = ${money(Number(m.salePrice) * l.qty)}</span></div>
+            <div class="qty-box"><button onclick="changeQty('${safeText(m.id)}', -1)">−</button><span>${number(l.qty)}</span><button onclick="changeQty('${safeText(m.id)}', 1)">+</button></div></div>`;
+        }).join('') + `<div class="cart-total"><span>الإجمالي</span><span>${money(cartTotal())}</span></div>
+          <div class="form-actions"><button class="btn light" onclick="clearCart()">تفريغ</button><button class="btn" onclick="completeSale()">✔ إتمام البيع</button></div>`;
+      }
+      const ts = todaySales();
+      document.getElementById('sellToday').textContent = 'اليوم: ' + money(ts.reduce((t, x) => t + Number(x.total || 0), 0));
+      document.getElementById('salesCount').textContent = number(ts.length) + ' عملية';
+      const list = document.getElementById('salesList');
+      list.innerHTML = ts.length ? ts.slice().reverse().map(x => {
+        const t = new Date(x.date).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+        return `<div class="sale-row"><b>${t}</b> · <b>${money(x.total)}</b><br>${x.items.map(i => safeText(i.name) + ' × ' + number(i.qty)).join('، ')}
+          <br><button class="btn danger small" style="margin-top:6px" onclick="cancelSale('${safeText(x.id)}')">إلغاء البيع وإرجاع الكمية</button></div>`;
+      }).join('') : '<div class="muted">لا توجد مبيعات اليوم بعد.</div>';
+    }
+
+    function completeSale() {
+      if (!cart.length) return;
+      for (const l of cart) {
+        const m = medicines.find(x => x.id === l.id);
+        if (!m || l.qty > Number(m.quantity)) { showToast('الكمية لم تعد متوفرة. راجع الفاتورة.'); renderSell(); return; }
+      }
+      const items = cart.map(l => {
+        const m = medicines.find(x => x.id === l.id);
+        return { id: m.id, name: m.name, qty: l.qty, price: Number(m.salePrice), cost: Number(m.purchasePrice) };
+      });
+      const total = items.reduce((t, i) => t + i.price * i.qty, 0);
+      const profit = items.reduce((t, i) => t + (i.price - i.cost) * i.qty, 0);
+      const sale = { id: crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random(), date: new Date().toISOString(), items, total, profit };
+      const oldMeds = medicines.map(m => ({ ...m }));
+      medicines = medicines.map(m => { const it = items.find(i => i.id === m.id); return it ? { ...m, quantity: Number(m.quantity) - it.qty, updatedAt: new Date().toISOString() } : m; });
+      sales.push(sale);
+      if (!saveSales()) { sales.pop(); medicines = oldMeds; return; }
+      cart = [];
+      if (saveMedicines()) showToast('تم البيع: ' + money(total));
+    }
+
+    function cancelSale(id) {
+      const sale = sales.find(x => x.id === id);
+      if (!sale || !confirm('إلغاء هذا البيع وإرجاع الكميات للمخزون؟')) return;
+      medicines = medicines.map(m => { const it = sale.items.find(i => i.id === m.id); return it ? { ...m, quantity: Number(m.quantity) + it.qty } : m; });
+      sales = sales.filter(x => x.id !== id);
+      saveSales();
+      if (saveMedicines()) showToast('تم إلغاء البيع وإرجاع الكميات.');
+    }
+
     function exportBackup() {
-      const payload = { app: 'pharmacy-management-system', version: 1, exportedAt: new Date().toISOString(), medicines };
+      const payload = { app: 'pharmacy-management-system', version: 1, exportedAt: new Date().toISOString(), medicines, sales };
       const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
@@ -479,6 +686,7 @@
           if (!data || data.app !== 'pharmacy-management-system' || !Array.isArray(data.medicines)) throw new Error('invalid');
           if (!confirm('ستُستبدل قائمة الأدوية الحالية ببيانات النسخة الاحتياطية. هل تريد المتابعة؟')) return;
           medicines = data.medicines;
+          if (Array.isArray(data.sales)) { sales = data.sales; saveSales(); }
           if (saveMedicines()) showToast('تمت استعادة النسخة الاحتياطية.');
         } catch (error) {
           showToast('ملف النسخة الاحتياطية غير صالح.');
@@ -489,7 +697,8 @@
       reader.readAsText(file);
     }
 
-    async function startScanner() {
+    async function startScanner(target) {
+      scanTarget = target === 'sell' ? 'sell' : 'form';
       const message = document.getElementById('scannerMessage');
       const video = document.getElementById('scannerVideo');
       document.getElementById('scannerModal').classList.add('show');
@@ -508,9 +717,10 @@
           try {
             const codes = await detector.detect(video);
             if (codes.length) {
-              document.getElementById('medicineBarcode').value = codes[0].rawValue;
+              const raw = codes[0].rawValue;
               stopScanner();
-              showToast('تم التقاط الباركود.');
+              if (scanTarget === 'sell') handleBarcode(raw, false);
+              else { document.getElementById('medicineBarcode').value = raw; showToast('تم التقاط الباركود.'); }
               return;
             }
           } catch (e) {}
@@ -538,6 +748,7 @@
 
     renderDashboard();
     renderInventory();
+    renderSell();
   </script>
 </body>
 </html>
