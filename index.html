@@ -237,10 +237,20 @@
       <div id="reportBody"></div>
     </section>
 
+    <section class="page" id="page-debts">
+      <div class="section-heading"><div><h2>دفتر ديون الزبائن</h2><div class="muted">الأرصدة والدفعات المسجلة</div></div></div>
+      <div class="stats" style="margin-bottom:14px">
+        <div class="card"><div class="stat-label">إجمالي المتبقي</div><div class="stat-value" id="debtTotal">0 ل.س</div></div>
+        <div class="card"><div class="stat-label">عدد الزبائن المدينين</div><div class="stat-value" id="debtCustomers">0</div></div>
+      </div>
+      <div class="toolbar"><input id="debtSearch" type="search" placeholder="ابحث باسم الزبون أو الهاتف..." oninput="renderDebts()"></div>
+      <div id="debtList" class="list"></div>
+    </section>
+
     <section class="page" id="page-backup">
       <div class="section-heading"><h2>النسخ الاحتياطي</h2></div>
       <div class="form-card">
-        <p class="muted">أنشئ نسخة احتياطية من بيانات الأدوية واحفظها في مكان آمن. استعادة النسخة تستبدل قائمة الأدوية الحالية.</p>
+        <p class="muted">أنشئ نسخة احتياطية من الأدوية والمبيعات وسجل ديون الزبائن والدفعات واحفظها في مكان آمن. استعادة النسخة تستبدل البيانات الحالية.</p>
         <div class="backup-row">
           <button class="btn" onclick="exportBackup()">تنزيل نسخة احتياطية</button>
           <button class="btn secondary" onclick="document.getElementById('backupFile').click()">استعادة نسخة</button>
@@ -256,6 +266,7 @@
     <button data-page="sell" onclick="showPage('sell')"><span>🛒</span>البيع</button>
     <button data-page="inventory" onclick="showPage('inventory')"><span>💊</span>المخزون</button>
     <button data-page="reports" onclick="showPage('reports')"><span>📊</span>التقارير</button>
+    <button data-page="debts" onclick="showPage('debts')"><span>📒</span>الديون</button>
     <button data-page="backup" onclick="showPage('backup')"><span>🗂️</span>النسخ</button>
   </nav>
 
@@ -306,6 +317,20 @@
           <button type="submit" class="btn">تأكيد الاستلام</button>
         </div>
       </form>
+    </div>
+  </div>
+
+  <div class="modal" id="checkoutModal">
+    <div class="modal-box">
+      <div class="modal-head"><h2>إتمام الفاتورة</h2><button class="icon-btn" onclick="closeCheckout()">✕</button></div>
+      <div class="card" style="margin-bottom:12px"><div class="muted">إجمالي الفاتورة بعد الخصم</div><div class="stat-value" id="checkoutTotal">0 ل.س</div></div>
+      <div class="form-grid">
+        <div class="field full"><label for="checkoutMethod">طريقة الدفع</label><select id="checkoutMethod" onchange="toggleCreditFields()"><option value="cash">نقدي</option><option value="credit">آجل / دين</option></select></div>
+        <div class="field full" id="customerNameField" style="display:none"><label for="checkoutCustomer">اسم الزبون *</label><input id="checkoutCustomer" maxlength="100" placeholder="اسم الزبون"></div>
+        <div class="field full" id="customerPhoneField" style="display:none"><label for="checkoutPhone">رقم الهاتف (اختياري)</label><input id="checkoutPhone" maxlength="30" inputmode="tel" placeholder="رقم هاتف الزبون"></div>
+        <div class="field full" id="initialPaymentField" style="display:none"><label for="checkoutPaid">المبلغ المدفوع الآن (ل.س)</label><input id="checkoutPaid" type="number" min="0" step="1" inputmode="numeric" value="0"></div>
+      </div>
+      <div class="form-actions"><button class="btn light" onclick="closeCheckout()">رجوع</button><button class="btn" onclick="confirmCheckout()">تأكيد البيع</button></div>
     </div>
   </div>
 
@@ -429,6 +454,7 @@
       if (page === 'inventory') renderInventory();
       if (page === 'home') renderDashboard();
       if (page === 'reports') renderReports();
+      if (page === 'debts') renderDebts();
       if (page === 'sell') { renderSell(); setTimeout(() => document.getElementById('sellSearch').focus(), 50); }
     }
 
@@ -694,6 +720,7 @@
       const ts = todaySales();
       document.getElementById('sellToday').textContent = 'اليوم: ' + money(ts.reduce((t, x) => t + Number(x.total || 0), 0));
       document.getElementById('salesCount').textContent = number(ts.length) + ' عملية';
+      if (document.getElementById('debtList')) renderDebts();
       const list = document.getElementById('salesList');
       list.innerHTML = ts.length ? ts.slice().reverse().map(x => {
         const t = new Date(x.date).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
@@ -708,28 +735,119 @@
         const m = medicines.find(x => x.id === l.id);
         if (!m || l.qty > Number(m.quantity)) { showToast('الكمية لم تعد متوفرة. راجع الفاتورة.'); renderSell(); return; }
       }
+      document.getElementById('checkoutMethod').value = 'cash';
+      document.getElementById('checkoutCustomer').value = '';
+      document.getElementById('checkoutPhone').value = '';
+      document.getElementById('checkoutPaid').value = '0';
+      document.getElementById('checkoutTotal').textContent = money(cartTotal());
+      toggleCreditFields();
+      document.getElementById('checkoutModal').classList.add('show');
+    }
+
+    function toggleCreditFields() {
+      const credit = document.getElementById('checkoutMethod').value === 'credit';
+      ['customerNameField','customerPhoneField','initialPaymentField'].forEach(id => {
+        document.getElementById(id).style.display = credit ? 'block' : 'none';
+      });
+    }
+
+    function closeCheckout() { document.getElementById('checkoutModal').classList.remove('show'); }
+
+    function confirmCheckout() {
+      if (!cart.length) return closeCheckout();
+      for (const l of cart) {
+        const m = medicines.find(x => x.id === l.id);
+        if (!m || l.qty > Number(m.quantity)) { showToast('الكمية لم تعد متوفرة. راجع الفاتورة.'); closeCheckout(); renderSell(); return; }
+      }
+      const method = document.getElementById('checkoutMethod').value;
+      const customer = document.getElementById('checkoutCustomer').value.trim();
+      const phone = document.getElementById('checkoutPhone').value.trim();
+      const paidInput = Number(document.getElementById('checkoutPaid').value || 0);
+      if (method === 'credit' && !customer) return showToast('يرجى إدخال اسم الزبون للبيع الآجل.');
       const items = cart.map(l => {
         const m = medicines.find(x => x.id === l.id);
         return { id: m.id, name: m.name, qty: l.qty, price: Number(m.salePrice), cost: Number(m.purchasePrice) };
       });
       const total = items.reduce((t, i) => t + i.price * i.qty, 0);
       const profit = items.reduce((t, i) => t + (i.price - i.cost) * i.qty, 0);
-      const sale = { id: crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random(), date: new Date().toISOString(), items, total, profit };
+      const paid = method === 'cash' ? total : paidInput;
+      if (!Number.isFinite(paid) || paid < 0 || paid > total) return showToast('المبلغ المدفوع يجب أن يكون بين صفر وإجمالي الفاتورة.');
+      const now = new Date().toISOString();
+      const sale = {
+        id: crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random(),
+        date: now, items, total, profit, paymentMethod: method,
+        customerName: method === 'credit' ? customer : '', customerPhone: method === 'credit' ? phone : '',
+        paid, remaining: total - paid,
+        payments: paid > 0 && method === 'credit' ? [{ id: String(Date.now()), date: now, amount: paid, note: 'دفعة عند إنشاء الفاتورة' }] : []
+      };
       const oldMeds = medicines.map(m => ({ ...m }));
-      medicines = medicines.map(m => { const it = items.find(i => i.id === m.id); return it ? { ...m, quantity: Number(m.quantity) - it.qty, updatedAt: new Date().toISOString() } : m; });
+      const oldSales = sales.slice();
+      medicines = medicines.map(m => { const it = items.find(i => i.id === m.id); return it ? { ...m, quantity: Number(m.quantity) - it.qty, updatedAt: now } : m; });
       sales.push(sale);
-      if (!saveSales()) { sales.pop(); medicines = oldMeds; return; }
+      if (!saveSales()) { sales = oldSales; medicines = oldMeds; return; }
+      if (!saveMedicines()) { sales = oldSales; medicines = oldMeds; saveSales(); return; }
       cart = [];
-      if (saveMedicines()) showToast('تم البيع: ' + money(total));
+      closeCheckout();
+      showToast(method === 'credit' && sale.remaining > 0 ? 'تم البيع الآجل، المتبقي: ' + money(sale.remaining) : 'تم البيع: ' + money(total));
+      renderSell();
+    }
+
+    function customerSales() {
+      return sales.filter(x => x.paymentMethod === 'credit' && Number(x.remaining || 0) > 0);
+    }
+
+    function renderDebts() {
+      const box = document.getElementById('debtList');
+      if (!box) return;
+      const open = customerSales();
+      const grouped = {};
+      open.forEach(sale => {
+        const key = norm(sale.customerName || 'زبون غير معروف');
+        if (!grouped[key]) grouped[key] = { name: sale.customerName || 'زبون غير معروف', phone: sale.customerPhone || '', sales: [], remaining: 0, paid: 0, total: 0 };
+        grouped[key].sales.push(sale);
+        grouped[key].remaining += Number(sale.remaining || 0);
+        grouped[key].paid += Number(sale.paid || 0);
+        grouped[key].total += Number(sale.total || 0);
+        if (!grouped[key].phone && sale.customerPhone) grouped[key].phone = sale.customerPhone;
+      });
+      const customers = Object.values(grouped).sort((a,b) => b.remaining-a.remaining);
+      document.getElementById('debtTotal').textContent = money(customers.reduce((t,c)=>t+c.remaining,0));
+      document.getElementById('debtCustomers').textContent = number(customers.length);
+      const q = norm(document.getElementById('debtSearch')?.value || '');
+      const shown = customers.filter(c => norm(c.name).includes(q) || norm(c.phone).includes(q));
+      if (!shown.length) { box.innerHTML = '<div class="empty">لا توجد ديون مستحقة مطابقة حالياً.</div>'; return; }
+      box.innerHTML = shown.map((c, idx) => `<article class="medicine"><div class="medicine-top"><div><h3>${safeText(c.name)}</h3><div class="medicine-meta">${c.phone ? 'الهاتف: '+safeText(c.phone)+' · ' : ''}${number(c.sales.length)} فاتورة مفتوحة</div></div><span class="tag low">متبقي ${money(c.remaining)}</span></div><div class="medicine-values"><span>إجمالي الفواتير: <b>${money(c.total)}</b></span><span>المدفوع: <b>${money(c.paid)}</b></span></div>${c.sales.map(sale => `<div class="sale-row"><b>فاتورة ${safeText(todayKey(sale.date))}</b> · الإجمالي ${money(sale.total)}<br>المدفوع ${money(sale.paid)} · المتبقي <b>${money(sale.remaining)}</b>${(sale.payments||[]).length ? '<div class="muted">'+sale.payments.map(p=>safeText(todayKey(p.date))+' — '+money(p.amount)).join(' | ')+'</div>' : ''}<button class="btn secondary small" style="margin-top:7px" onclick="addDebtPayment('${safeText(sale.id)}')">＋ تسجيل دفعة</button></div>`).join('')}</article>`).join('');
+    }
+
+    function addDebtPayment(id) {
+      const sale = sales.find(x => x.id === id && x.paymentMethod === 'credit');
+      if (!sale || Number(sale.remaining) <= 0) return;
+      const raw = prompt('المبلغ المستلم من الزبون (المتبقي: ' + money(sale.remaining) + '):');
+      if (raw === null) return;
+      const amount = Number(raw);
+      if (!Number.isFinite(amount) || amount <= 0 || amount > Number(sale.remaining)) return showToast('أدخل دفعة صحيحة لا تتجاوز المبلغ المتبقي.');
+      const old = JSON.stringify(sales);
+      const now = new Date().toISOString();
+      sale.paid = Number(sale.paid || 0) + amount;
+      sale.remaining = Math.max(0, Number(sale.total) - sale.paid);
+      sale.payments = Array.isArray(sale.payments) ? sale.payments : [];
+      sale.payments.push({ id: String(Date.now()), date: now, amount, note: 'دفعة مسجلة' });
+      if (!saveSales()) { sales = JSON.parse(old); return; }
+      renderDebts(); renderSell(); renderDashboard();
+      showToast('تم تسجيل الدفعة: ' + money(amount));
     }
 
     function cancelSale(id) {
       const sale = sales.find(x => x.id === id);
-      if (!sale || !confirm('إلغاء هذا البيع وإرجاع الكميات للمخزون؟')) return;
+      if (!sale || !confirm('إلغاء هذا البيع وإرجاع الكميات للمخزون؟ سيتم أيضاً حذف رصيد هذه الفاتورة وسجل دفعاتها.')) return;
+      const oldMeds = medicines.map(m => ({ ...m }));
+      const oldSales = sales.slice();
       medicines = medicines.map(m => { const it = sale.items.find(i => i.id === m.id); return it ? { ...m, quantity: Number(m.quantity) + it.qty } : m; });
       sales = sales.filter(x => x.id !== id);
-      saveSales();
-      if (saveMedicines()) showToast('تم إلغاء البيع وإرجاع الكميات.');
+      if (!saveSales()) { sales = oldSales; medicines = oldMeds; return; }
+      if (!saveMedicines()) { sales = oldSales; medicines = oldMeds; saveSales(); return; }
+      renderDebts();
+      showToast('تم إلغاء البيع وإرجاع الكميات.');
     }
 
     function openReceive(id) {
@@ -889,7 +1007,7 @@
     }
 
     function exportBackup() {
-      const payload = { app: 'pharmacy-management-system', version: 1, exportedAt: new Date().toISOString(), medicines, sales, receipts };
+      const payload = { app: 'pharmacy-management-system', version: 2, exportedAt: new Date().toISOString(), medicines, sales, receipts };
       const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
@@ -973,6 +1091,7 @@
     renderInventory();
     renderSell();
     renderReports();
+    renderDebts();
   </script>
 </body>
 </html>
