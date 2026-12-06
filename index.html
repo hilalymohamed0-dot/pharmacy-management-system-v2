@@ -251,10 +251,25 @@
       <div id="debtList" class="list"></div>
     </section>
 
+    <section class="page" id="page-suppliers">
+      <div class="section-heading">
+        <div><h2>حسابات الموردين</h2><div class="muted">المشتريات والمدفوع والمتبقي لكل مورد</div></div>
+        <button class="btn" onclick="openSupplierPayment()">＋ تسجيل دفعة</button>
+      </div>
+      <div class="notice">تُحسب المشتريات من عمليات استلام البضاعة المسجلة في البرنامج. أضف دفعاتك للمورد لتظهر قيمة المتبقي بدقة.</div>
+      <div class="toolbar"><input id="supplierSearch" type="search" placeholder="ابحث عن مورد..." oninput="renderSuppliers()"></div>
+      <div id="supplierSummary" class="stats-grid" style="margin-bottom:12px"></div>
+      <div id="supplierList" class="list"></div>
+      <div class="form-card" style="margin-top:14px">
+        <h3 style="margin-top:0">سجل الدفعات</h3>
+        <div id="supplierPaymentHistory"></div>
+      </div>
+    </section>
+
     <section class="page" id="page-backup">
       <div class="section-heading"><h2>النسخ الاحتياطي</h2></div>
       <div class="form-card">
-        <p class="muted">أنشئ نسخة احتياطية من الأدوية والمبيعات وسجل ديون الزبائن والدفعات واحفظها في مكان آمن. استعادة النسخة تستبدل البيانات الحالية.</p>
+        <p class="muted">أنشئ نسخة احتياطية من الأدوية والمبيعات وديون الزبائن ودفعاتهم وحسابات الموردين ودفعاتهم واحفظها في مكان آمن. استعادة النسخة تستبدل البيانات الحالية.</p>
         <div class="backup-row">
           <button class="btn" onclick="exportBackup()">تنزيل نسخة احتياطية</button>
           <button class="btn secondary" onclick="document.getElementById('backupFile').click()">استعادة نسخة</button>
@@ -271,8 +286,24 @@
     <button data-page="inventory" onclick="showPage('inventory')"><span>💊</span>المخزون</button>
     <button data-page="reports" onclick="showPage('reports')"><span>📊</span>التقارير</button>
     <button data-page="debts" onclick="showPage('debts')"><span>📒</span>الديون</button>
+    <button data-page="suppliers" onclick="showPage('suppliers')"><span>🏭</span>الموردون</button>
     <button data-page="backup" onclick="showPage('backup')"><span>🗂️</span>النسخ</button>
   </nav>
+
+  <div class="modal" id="supplierPaymentModal">
+    <div class="modal-box">
+      <div class="modal-head"><h2>💸 تسجيل دفعة لمورد</h2><button class="icon-btn" onclick="closeSupplierPayment()">✕</button></div>
+      <form id="supplierPaymentForm">
+        <div class="form-grid">
+          <div class="field full"><label for="supplierPaymentName">اسم المورد *</label><input id="supplierPaymentName" list="supplierNamesList" required maxlength="100" placeholder="اكتب اسم المورد"></div>
+          <datalist id="supplierNamesList"></datalist>
+          <div class="field full"><label for="supplierPaymentAmount">مبلغ الدفعة (ل.س) *</label><input id="supplierPaymentAmount" type="number" min="1" step="1" required inputmode="numeric"></div>
+          <div class="field full"><label for="supplierPaymentNote">ملاحظات / رقم سند الدفع</label><input id="supplierPaymentNote" maxlength="160" placeholder="اختياري"></div>
+        </div>
+        <div class="form-actions"><button type="button" class="btn light" onclick="closeSupplierPayment()">إلغاء</button><button type="submit" class="btn">حفظ الدفعة</button></div>
+      </form>
+    </div>
+  </div>
 
   <div class="modal" id="medicineModal">
     <div class="modal-box">
@@ -361,6 +392,8 @@
     const SALES_KEY = 'pharmacy_sales_v1';
     let medicines = loadMedicines();
     const RECEIPTS_KEY = 'pharmacy_receipts_v1';
+    const SUPPLIER_PAYMENTS_KEY = 'pharmacy_supplier_payments_v1';
+    let supplierPayments = loadSupplierPayments();
     let sales = loadSales();
     let receipts = loadReceipts();
     let reportTab = 'sales';
@@ -398,6 +431,26 @@
         return Array.isArray(parsed) ? parsed : [];
       } catch (error) {
         return [];
+      }
+    }
+
+    function loadSupplierPayments() {
+      try {
+        const saved = localStorage.getItem(SUPPLIER_PAYMENTS_KEY);
+        const parsed = saved ? JSON.parse(saved) : [];
+        return Array.isArray(parsed) ? parsed : [];
+      } catch (error) {
+        return [];
+      }
+    }
+
+    function saveSupplierPayments() {
+      try {
+        localStorage.setItem(SUPPLIER_PAYMENTS_KEY, JSON.stringify(supplierPayments));
+        return true;
+      } catch (error) {
+        showToast('تعذر حفظ دفعات الموردين. مساحة التخزين قد تكون ممتلئة.');
+        return false;
       }
     }
 
@@ -467,6 +520,7 @@
       if (page === 'home') renderDashboard();
       if (page === 'reports') renderReports();
       if (page === 'debts') renderDebts();
+      if (page === 'suppliers') renderSuppliers();
       if (page === 'sell') { renderSell(); setTimeout(() => document.getElementById('sellSearch').focus(), 50); }
     }
 
@@ -982,6 +1036,81 @@
       submitReceive();
     });
 
+    function supplierNames() {
+      const names = [
+        ...receipts.map(r => String(r.supplier || '').trim()),
+        ...medicines.map(m => String(m.supplier || '').trim()),
+        ...supplierPayments.map(p => String(p.supplier || '').trim())
+      ].filter(Boolean);
+      return [...new Set(names)].sort((a, b) => a.localeCompare(b, 'ar'));
+    }
+
+    function supplierPurchases(name) {
+      return receipts.filter(r => String(r.supplier || '').trim() === name)
+        .reduce((sum, r) => sum + (Number(r.qty) || 0) * (Number(r.cost) || 0), 0);
+    }
+
+    function supplierPaid(name) {
+      return supplierPayments.filter(p => String(p.supplier || '').trim() === name)
+        .reduce((sum, p) => sum + (Number(p.amount) || 0), 0);
+    }
+
+    function renderSuppliers() {
+      const names = supplierNames();
+      const query = (document.getElementById('supplierSearch')?.value || '').trim().toLowerCase();
+      const allPurchases = names.reduce((sum, name) => sum + supplierPurchases(name), 0);
+      const allPaid = names.reduce((sum, name) => sum + supplierPaid(name), 0);
+      const summary = document.getElementById('supplierSummary');
+      if (summary) summary.innerHTML = `
+        <div class="stat-card"><div class="muted">إجمالي المشتريات</div><div class="stat-value">${money(allPurchases)}</div></div>
+        <div class="stat-card"><div class="muted">إجمالي المدفوع</div><div class="stat-value">${money(allPaid)}</div></div>
+        <div class="stat-card"><div class="muted">المتبقي للموردين</div><div class="stat-value">${money(allPurchases - allPaid)}</div></div>`;
+      const filtered = names.filter(n => n.toLowerCase().includes(query));
+      const list = document.getElementById('supplierList');
+      if (list) list.innerHTML = filtered.length ? filtered.map(name => {
+        const purchases = supplierPurchases(name), paid = supplierPaid(name), balance = purchases - paid;
+        return `<div class="form-card">
+          <div class="section-heading"><h3 style="margin:0">${safeText(name)}</h3><span class="tag ${balance > 0 ? 'expired' : 'ok'}">${balance > 0 ? 'مستحق للمورد' : balance < 0 ? 'رصيد دائن' : 'مسدد'}</span></div>
+          <div class="stats-grid">
+            <div><div class="muted">المشتريات</div><b>${money(purchases)}</b></div>
+            <div><div class="muted">المدفوع</div><b>${money(paid)}</b></div>
+            <div><div class="muted">المتبقي</div><b>${money(balance)}</b></div>
+          </div>
+          <button class="btn secondary small" style="margin-top:10px;width:100%" onclick="openSupplierPayment('${safeText(name).replace(/'/g, '&#39;')}')">تسجيل دفعة لهذا المورد</button>
+        </div>`;
+      }).join('') : '<div class="empty">لا توجد حسابات موردين بعد. سجّل استلام بضاعة باسم المورد أو أضف دفعة جديدة.</div>';
+      const history = document.getElementById('supplierPaymentHistory');
+      const recent = [...supplierPayments].sort((a,b) => new Date(b.date)-new Date(a.date)).slice(0,30);
+      if (history) history.innerHTML = recent.length ? recent.map(p => `<div class="list-row"><div><b>${safeText(p.supplier)}</b><div class="muted">${new Date(p.date).toLocaleString('ar')}</div>${p.note ? `<small class="muted">${safeText(p.note)}</small>` : ''}</div><b>${money(p.amount)}</b></div>`).join('') : '<div class="muted">لا توجد دفعات مسجلة حتى الآن.</div>';
+      const datalist = document.getElementById('supplierNamesList');
+      if (datalist) datalist.innerHTML = names.map(n => `<option value="${safeText(n)}"></option>`).join('');
+    }
+
+    function openSupplierPayment(name = '') {
+      document.getElementById('supplierPaymentForm').reset();
+      document.getElementById('supplierPaymentName').value = name;
+      document.getElementById('supplierPaymentModal').classList.add('show');
+    }
+
+    function closeSupplierPayment() {
+      document.getElementById('supplierPaymentModal').classList.remove('show');
+    }
+
+    document.getElementById('supplierPaymentForm').addEventListener('submit', function(event) {
+      event.preventDefault();
+      const supplier = document.getElementById('supplierPaymentName').value.trim();
+      const amount = Number(document.getElementById('supplierPaymentAmount').value);
+      const note = document.getElementById('supplierPaymentNote').value.trim();
+      if (!supplier) return showToast('أدخل اسم المورد.');
+      if (!Number.isSafeInteger(amount) || amount <= 0) return showToast('أدخل مبلغ دفعة صحيحاً أكبر من صفر.');
+      supplierPayments.push({ id: crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random(), supplier, amount, note, date: new Date().toISOString() });
+      if (saveSupplierPayments()) {
+        closeSupplierPayment();
+        renderSuppliers();
+        showToast('تم تسجيل دفعة المورد بنجاح.');
+      }
+    });
+
     function setReportTab(tab) { reportTab = tab; renderReports(); }
     function setSalesPeriod(p) { salesPeriod = p; renderReports(); }
 
@@ -1096,7 +1225,7 @@
     }
 
     function exportBackup() {
-      const payload = { app: 'pharmacy-management-system', version: 2, exportedAt: new Date().toISOString(), medicines, sales, receipts };
+      const payload = { app: 'pharmacy-management-system', version: 3, exportedAt: new Date().toISOString(), medicines, sales, receipts, supplierPayments };
       const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
@@ -1117,6 +1246,7 @@
           medicines = data.medicines;
           if (Array.isArray(data.sales)) { sales = data.sales; saveSales(); }
           if (Array.isArray(data.receipts)) { receipts = data.receipts; saveReceipts(); }
+          if (Array.isArray(data.supplierPayments)) { supplierPayments = data.supplierPayments; saveSupplierPayments(); }
           if (saveMedicines()) showToast('تمت استعادة النسخة الاحتياطية.');
         } catch (error) {
           showToast('ملف النسخة الاحتياطية غير صالح.');
