@@ -149,6 +149,14 @@
     .cart-total { display:flex; justify-content:space-between; font-size:17px; font-weight:bold; margin:12px 0 4px; color:var(--primary-dark); }
     .sale-row { padding:10px 0; border-bottom:1px solid var(--line); font-size:12px; line-height:1.8; }
     .sale-row:last-child { border-bottom:0; }
+    .btn.secondary.on { background:var(--primary); color:white; }
+    .rep-chips { display:flex; flex-wrap:wrap; gap:7px; margin-bottom:12px; }
+    .rep-row { display:flex; justify-content:space-between; align-items:flex-start; gap:10px; padding:10px 0; border-bottom:1px solid var(--line); font-size:13px; line-height:1.7; }
+    .rep-row:last-child { border-bottom:0; }
+    .rep-row .muted { display:block; }
+    .rep-val { font-weight:bold; color:var(--primary-dark); white-space:nowrap; }
+    .rep-val.bad { color:var(--danger); }
+    .rep-title { font-size:15px; margin:18px 0 8px; }
     @media (max-width:380px) {
       .form-grid { grid-template-columns:1fr; }
       .field.full { grid-column:auto; }
@@ -219,6 +227,16 @@
       <div class="card" id="salesList"></div>
     </section>
 
+    <section class="page" id="page-reports">
+      <div class="section-heading"><h2>التقارير</h2></div>
+      <div class="rep-chips" id="reportTabs">
+        <button class="btn secondary small" data-tab="sales" onclick="setReportTab('sales')">📈 المبيعات</button>
+        <button class="btn secondary small" data-tab="short" onclick="setReportTab('short')">📋 النواقص</button>
+        <button class="btn secondary small" data-tab="expiry" onclick="setReportTab('expiry')">⏳ الصلاحية</button>
+      </div>
+      <div id="reportBody"></div>
+    </section>
+
     <section class="page" id="page-backup">
       <div class="section-heading"><h2>النسخ الاحتياطي</h2></div>
       <div class="form-card">
@@ -237,7 +255,7 @@
     <button class="active" data-page="home" onclick="showPage('home')"><span>🏠</span>الرئيسية</button>
     <button data-page="sell" onclick="showPage('sell')"><span>🛒</span>البيع</button>
     <button data-page="inventory" onclick="showPage('inventory')"><span>💊</span>المخزون</button>
-    <button onclick="openAddForm()"><span>➕</span>إضافة</button>
+    <button data-page="reports" onclick="showPage('reports')"><span>📊</span>التقارير</button>
     <button data-page="backup" onclick="showPage('backup')"><span>🗂️</span>النسخ</button>
   </nav>
 
@@ -270,6 +288,27 @@
     </div>
   </div>
 
+  <div class="modal" id="receiveModal">
+    <div class="modal-box">
+      <div class="modal-head"><h2>📥 استلام بضاعة</h2><button class="icon-btn" onclick="closeReceive()">✕</button></div>
+      <form id="receiveForm">
+        <input type="hidden" id="receiveId">
+        <div class="muted" id="receiveInfo" style="margin-bottom:10px"></div>
+        <div class="form-grid">
+          <div class="field"><label for="receiveQty">الكمية المستلمة *</label><input id="receiveQty" type="number" min="1" step="1" required inputmode="numeric"></div>
+          <div class="field"><label for="receiveCost">سعر الشراء الجديد (ل.س)</label><input id="receiveCost" type="number" min="0" step="1" inputmode="decimal"></div>
+          <div class="field"><label for="receivePrice">سعر البيع الجديد (ل.س)</label><input id="receivePrice" type="number" min="0" step="1" inputmode="decimal"></div>
+          <div class="field"><label for="receiveExpiry">انتهاء صلاحية الدفعة</label><input id="receiveExpiry" type="date"></div>
+          <div class="field full"><label for="receiveSupplier">المورد</label><input id="receiveSupplier" maxlength="100" placeholder="اسم الشركة أو المورد"></div>
+        </div>
+        <div class="form-actions">
+          <button type="button" class="btn light" onclick="closeReceive()">إلغاء</button>
+          <button type="submit" class="btn">تأكيد الاستلام</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <div class="modal" id="scannerModal">
     <div class="modal-box camera-box">
       <div class="modal-head"><h2>مسح الباركود</h2><button class="icon-btn" onclick="stopScanner()">✕</button></div>
@@ -284,7 +323,11 @@
     const STORAGE_KEY = 'pharmacy_inventory_v1';
     const SALES_KEY = 'pharmacy_sales_v1';
     let medicines = loadMedicines();
+    const RECEIPTS_KEY = 'pharmacy_receipts_v1';
     let sales = loadSales();
+    let receipts = loadReceipts();
+    let reportTab = 'sales';
+    let salesPeriod = 'today';
     let cart = [];
     let scanTarget = 'form';
     let currentFilter = 'all';
@@ -311,6 +354,26 @@
       }
     }
 
+    function loadReceipts() {
+      try {
+        const saved = localStorage.getItem(RECEIPTS_KEY);
+        const parsed = saved ? JSON.parse(saved) : [];
+        return Array.isArray(parsed) ? parsed : [];
+      } catch (error) {
+        return [];
+      }
+    }
+
+    function saveReceipts() {
+      try {
+        localStorage.setItem(RECEIPTS_KEY, JSON.stringify(receipts));
+        return true;
+      } catch (error) {
+        showToast('تعذر حفظ سجل الاستلام. قد تكون مساحة التخزين ممتلئة.');
+        return false;
+      }
+    }
+
     function saveSales() {
       try {
         localStorage.setItem(SALES_KEY, JSON.stringify(sales));
@@ -327,6 +390,7 @@
         renderDashboard();
         renderInventory();
         renderSell();
+        renderReports();
         return true;
       } catch (error) {
         showToast('تعذر الحفظ. قد تكون مساحة التخزين ممتلئة.');
@@ -364,6 +428,7 @@
       });
       if (page === 'inventory') renderInventory();
       if (page === 'home') renderDashboard();
+      if (page === 'reports') renderReports();
       if (page === 'sell') { renderSell(); setTimeout(() => document.getElementById('sellSearch').focus(), 50); }
     }
 
@@ -489,6 +554,7 @@
             </div>
             <div class="medicine-meta">${m.supplier ? 'المورد: ' + safeText(m.supplier) : ''}</div>
             <div class="medicine-buttons">
+              <button class="btn secondary small" onclick="openReceive('${safeText(m.id)}')">📥 استلام</button>
               <button class="btn secondary small" onclick="editMedicine('${safeText(m.id)}')">تعديل</button>
               <button class="btn danger small" onclick="deleteMedicine('${safeText(m.id)}')">حذف</button>
             </div>
@@ -666,8 +732,164 @@
       if (saveMedicines()) showToast('تم إلغاء البيع وإرجاع الكميات.');
     }
 
+    function openReceive(id) {
+      const m = medicines.find(x => x.id === id);
+      if (!m) return;
+      document.getElementById('receiveId').value = m.id;
+      document.getElementById('receiveInfo').textContent = m.name + ' · الكمية الحالية: ' + number(m.quantity);
+      document.getElementById('receiveQty').value = '';
+      document.getElementById('receiveCost').value = m.purchasePrice ?? '';
+      document.getElementById('receivePrice').value = m.salePrice ?? '';
+      document.getElementById('receiveExpiry').value = '';
+      document.getElementById('receiveSupplier').value = m.supplier || '';
+      document.getElementById('receiveModal').classList.add('show');
+    }
+
+    function closeReceive() { document.getElementById('receiveModal').classList.remove('show'); }
+
+    function submitReceive() {
+      const id = document.getElementById('receiveId').value;
+      const m = medicines.find(x => x.id === id);
+      if (!m) return;
+      const q = Number(document.getElementById('receiveQty').value);
+      const costRaw = document.getElementById('receiveCost').value;
+      const priceRaw = document.getElementById('receivePrice').value;
+      const cost = costRaw === '' ? Number(m.purchasePrice) : Number(costRaw);
+      const price = priceRaw === '' ? Number(m.salePrice) : Number(priceRaw);
+      if (!Number.isInteger(q) || q <= 0) return showToast('أدخل كمية صحيحة أكبر من صفر.');
+      if (![cost, price].every(v => Number.isFinite(v) && v >= 0)) return showToast('تحقق من الأسعار المدخلة.');
+      const oldQty = Number(m.quantity) || 0;
+      const exp = document.getElementById('receiveExpiry').value;
+      let expiry = m.expiryDate || '';
+      if (exp) expiry = (oldQty > 0 && m.expiryDate && m.expiryDate < exp) ? m.expiryDate : exp;
+      const supplier = document.getElementById('receiveSupplier').value.trim() || m.supplier || '';
+      const now = new Date().toISOString();
+      medicines = medicines.map(x => x.id === id ? { ...x, quantity: oldQty + q, purchasePrice: cost, salePrice: price, expiryDate: expiry, supplier, updatedAt: now } : x);
+      receipts.push({ id: crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random(), date: now, medId: id, name: m.name, qty: q, cost, supplier });
+      saveReceipts();
+      if (saveMedicines()) { closeReceive(); showToast('تم استلام ' + number(q) + ' من ' + m.name); }
+    }
+
+    document.getElementById('receiveForm').addEventListener('submit', function(event) {
+      event.preventDefault();
+      submitReceive();
+    });
+
+    function setReportTab(tab) { reportTab = tab; renderReports(); }
+    function setSalesPeriod(p) { salesPeriod = p; renderReports(); }
+
+    function renderReports() {
+      const body = document.getElementById('reportBody');
+      if (!body) return;
+      document.querySelectorAll('#reportTabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === reportTab));
+      body.innerHTML = reportTab === 'sales' ? salesReportHtml() : reportTab === 'short' ? shortReportHtml() : expiryReportHtml();
+    }
+
+    function periodStart(p) {
+      const d = new Date(); d.setHours(0, 0, 0, 0);
+      if (p === 'all') return new Date(0);
+      if (p === 'week') d.setDate(d.getDate() - 6);
+      if (p === 'month') d.setDate(d.getDate() - 29);
+      return d;
+    }
+
+    function salesReportHtml() {
+      const from = periodStart(salesPeriod).getTime();
+      const list = sales.filter(x => new Date(x.date).getTime() >= from);
+      const total = list.reduce((t, x) => t + Number(x.total || 0), 0);
+      const profit = list.reduce((t, x) => t + Number(x.profit || 0), 0);
+      const chips = [['today', 'اليوم'], ['week', 'آخر 7 أيام'], ['month', 'آخر 30 يوم'], ['all', 'الكل']]
+        .map(p => `<button class="btn secondary small ${salesPeriod === p[0] ? 'on' : ''}" onclick="setSalesPeriod('${p[0]}')">${p[1]}</button>`).join('');
+      let h = `<div class="rep-chips">${chips}</div>
+        <div class="stats">
+          <div class="card"><div class="stat-label">المبيعات</div><div class="stat-value">${money(total)}</div></div>
+          <div class="card"><div class="stat-label">الربح</div><div class="stat-value">${money(profit)}</div></div>
+          <div class="card"><div class="stat-label">عدد العمليات</div><div class="stat-value">${number(list.length)}</div></div>
+          <div class="card"><div class="stat-label">متوسط الفاتورة</div><div class="stat-value">${money(list.length ? total / list.length : 0)}</div></div>
+        </div>`;
+      if (!list.length) return h + '<div class="empty" style="margin-top:14px">لا توجد مبيعات في هذه الفترة.</div>';
+      const agg = {};
+      list.forEach(x => (x.items || []).forEach(i => {
+        const k = i.id || i.name;
+        agg[k] = agg[k] || { name: i.name, qty: 0, rev: 0 };
+        agg[k].qty += Number(i.qty || 0); agg[k].rev += Number(i.qty || 0) * Number(i.price || 0);
+      }));
+      const top = Object.values(agg).sort((a, b) => b.qty - a.qty).slice(0, 5);
+      h += `<h3 class="rep-title">🏆 الأكثر مبيعاً</h3><div class="card">${top.map((t, i) =>
+        `<div class="rep-row"><span>${i + 1}. ${safeText(t.name)}<span class="muted">${money(t.rev)}</span></span><span class="rep-val">${number(t.qty)} وحدة</span></div>`).join('')}</div>`;
+      if (salesPeriod !== 'today') {
+        const days = {};
+        list.forEach(x => { const k = todayKey(x.date); days[k] = days[k] || { total: 0, profit: 0, n: 0 }; days[k].total += Number(x.total || 0); days[k].profit += Number(x.profit || 0); days[k].n++; });
+        const keys = Object.keys(days).sort().reverse().slice(0, 31);
+        h += `<h3 class="rep-title">📅 حسب اليوم</h3><div class="card">${keys.map(k =>
+          `<div class="rep-row"><span>${safeText(k)}<span class="muted">${number(days[k].n)} عملية · ربح ${money(days[k].profit)}</span></span><span class="rep-val">${money(days[k].total)}</span></div>`).join('')}</div>`;
+      }
+      return h;
+    }
+
+    function shortages() {
+      return medicines.filter(m => Number(m.quantity) <= Number(m.minQuantity))
+        .sort((a, b) => String(a.supplier || '').localeCompare(String(b.supplier || '')) || String(a.name).localeCompare(String(b.name)));
+    }
+
+    function shortText() {
+      const groups = {};
+      shortages().forEach(m => { const k = m.supplier || 'بدون مورد'; (groups[k] = groups[k] || []).push(m); });
+      return 'قائمة النواقص - ' + todayKey() + '\n' + Object.keys(groups).map(k =>
+        '\n' + k + ':\n' + groups[k].map(m => '• ' + m.name + ' (المتوفر: ' + number(m.quantity) + ')').join('\n')).join('\n');
+    }
+
+    function copyShort() {
+      const text = shortText();
+      const done = () => showToast('تم نسخ القائمة.');
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, () => showToast('تعذر النسخ.'));
+      else { const t = document.createElement('textarea'); t.value = text; document.body.appendChild(t); t.select(); try { document.execCommand('copy'); done(); } catch (e) { showToast('تعذر النسخ.'); } t.remove(); }
+    }
+
+    function shareShort() { window.open('https://wa.me/?text=' + encodeURIComponent(shortText()), '_blank'); }
+
+    function shortReportHtml() {
+      const list = shortages();
+      let h = '';
+      if (!list.length) h = '<div class="empty">لا توجد أدوية ناقصة حالياً 👌</div>';
+      else {
+        const groups = {};
+        list.forEach(m => { const k = m.supplier || 'بدون مورد'; (groups[k] = groups[k] || []).push(m); });
+        h = `<div class="actions" style="margin-bottom:12px"><button class="btn small" onclick="shareShort()">💬 إرسال واتساب</button><button class="btn secondary small" onclick="copyShort()">📋 نسخ القائمة</button></div>` +
+          Object.keys(groups).map(k => `<h3 class="rep-title">${safeText(k)}</h3><div class="card">${groups[k].map(m =>
+            `<div class="rep-row"><span>${safeText(m.name)}<span class="muted">الحد: ${number(m.minQuantity)}</span></span><span class="rep-val ${Number(m.quantity) <= 0 ? 'bad' : ''}">${Number(m.quantity) <= 0 ? 'نفد' : number(m.quantity)}</span></div>`).join('')}</div>`).join('');
+      }
+      const last = receipts.slice(-8).reverse();
+      if (last.length) h += `<h3 class="rep-title">📥 آخر عمليات الاستلام</h3><div class="card">${last.map(r =>
+        `<div class="rep-row"><span>${safeText(r.name)}<span class="muted">${safeText(todayKey(r.date))}${r.supplier ? ' · ' + safeText(r.supplier) : ''}</span></span><span class="rep-val">+${number(r.qty)}</span></div>`).join('')}</div>`;
+      return h;
+    }
+
+    function expiryGroups() {
+      const t0 = new Date(); t0.setHours(0, 0, 0, 0);
+      const g = { expired: [], d30: [], d90: [] };
+      medicines.forEach(m => {
+        if (!m.expiryDate || Number(m.quantity) <= 0) return;
+        const days = Math.round((new Date(m.expiryDate + 'T00:00:00') - t0) / 86400000);
+        const row = { m, days, value: Number(m.quantity) * Number(m.purchasePrice || 0) };
+        if (days < 0) g.expired.push(row); else if (days <= 30) g.d30.push(row); else if (days <= 90) g.d90.push(row);
+      });
+      Object.values(g).forEach(a => a.sort((x, y) => x.days - y.days));
+      return g;
+    }
+
+    function expiryReportHtml() {
+      const g = expiryGroups();
+      const sum = a => a.reduce((t, r) => t + r.value, 0);
+      if (!g.expired.length && !g.d30.length && !g.d90.length) return '<div class="empty">لا توجد أدوية منتهية أو قريبة الانتهاء خلال 90 يوم 👌</div>';
+      const block = (title, arr, bad) => !arr.length ? '' : `<h3 class="rep-title">${title} (${number(arr.length)}) · ${money(sum(arr))}</h3><div class="card">${arr.map(r =>
+        `<div class="rep-row"><span>${safeText(r.m.name)}<span class="muted">${safeText(r.m.expiryDate)} · ${r.days < 0 ? 'منتهي منذ ' + number(-r.days) + ' يوم' : r.days === 0 ? 'ينتهي اليوم' : 'بعد ' + number(r.days) + ' يوم'} · الكمية ${number(r.m.quantity)}</span></span><span class="rep-val ${bad ? 'bad' : ''}">${money(r.value)}</span></div>`).join('')}</div>`;
+      return `<div class="notice" style="margin-top:0">القيمة المعروضة = الكمية × سعر الشراء، أي ما قد تخسره إذا ما انباعت.</div>` +
+        block('🔴 منتهية الصلاحية', g.expired, true) + block('🟠 تنتهي خلال 30 يوم', g.d30, true) + block('🟡 تنتهي خلال 31 إلى 90 يوم', g.d90, false);
+    }
+
     function exportBackup() {
-      const payload = { app: 'pharmacy-management-system', version: 1, exportedAt: new Date().toISOString(), medicines, sales };
+      const payload = { app: 'pharmacy-management-system', version: 1, exportedAt: new Date().toISOString(), medicines, sales, receipts };
       const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
@@ -687,6 +909,7 @@
           if (!confirm('ستُستبدل قائمة الأدوية الحالية ببيانات النسخة الاحتياطية. هل تريد المتابعة؟')) return;
           medicines = data.medicines;
           if (Array.isArray(data.sales)) { sales = data.sales; saveSales(); }
+          if (Array.isArray(data.receipts)) { receipts = data.receipts; saveReceipts(); }
           if (saveMedicines()) showToast('تمت استعادة النسخة الاحتياطية.');
         } catch (error) {
           showToast('ملف النسخة الاحتياطية غير صالح.');
@@ -749,6 +972,7 @@
     renderDashboard();
     renderInventory();
     renderSell();
+    renderReports();
   </script>
 </body>
 </html>
