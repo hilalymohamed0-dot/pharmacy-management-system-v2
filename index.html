@@ -834,7 +834,8 @@
       list.innerHTML = ts.length ? ts.slice().reverse().map(x => {
         const t = new Date(x.date).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
         return `<div class="sale-row"><b>${t}</b> · <b>${money(x.total)}</b>${Number(x.discountAmount || 0) > 0 ? `<div class="muted">قبل الخصم: ${money(x.subtotal ?? x.total + x.discountAmount)} · الخصم: ${money(x.discountAmount)}</div>` : ''}<br>${x.items.map(i => safeText(i.name) + ' × ' + number(i.qty)).join('، ')}
-          <br><button class="btn danger small" style="margin-top:6px" onclick="cancelSale('${safeText(x.id)}')">إلغاء البيع وإرجاع الكمية</button></div>`;
+          <br><button class="btn secondary small" style="margin-top:6px" onclick="printSaleReceipt('${safeText(x.id)}')">🧾 طباعة / حفظ الوصل PDF</button>
+          <button class="btn danger small" style="margin-top:6px" onclick="cancelSale('${safeText(x.id)}')">إلغاء البيع وإرجاع الكمية</button></div>`;
       }).join('') : '<div class="muted">لا توجد مبيعات اليوم بعد.</div>';
     }
 
@@ -933,6 +934,53 @@
       closeCheckout();
       showToast(method === 'credit' && sale.remaining > 0 ? 'تم البيع الآجل، المتبقي: ' + money(sale.remaining) : 'تم البيع: ' + money(total));
       renderSell();
+    }
+
+    function printSaleReceipt(id) {
+      const sale = sales.find(x => String(x.id) === String(id));
+      if (!sale) return showToast('لم يتم العثور على الفاتورة.');
+      const popup = window.open('', '_blank');
+      if (!popup) return showToast('يرجى السماح بفتح النوافذ المنبثقة لطباعة الوصل.');
+      const date = new Date(sale.date);
+      const dateText = date.toLocaleString('ar-SY', { dateStyle: 'medium', timeStyle: 'short' });
+      const rows = (sale.items || []).map((item, index) => `<tr>
+        <td>${index + 1}</td><td class="name">${safeText(item.name)}</td>
+        <td>${number(item.qty)}</td><td>${money(item.price)}</td><td>${money(Number(item.price) * Number(item.qty))}</td>
+      </tr>`).join('');
+      const subtotal = Number(sale.subtotal ?? sale.total ?? 0);
+      const discount = Number(sale.discountAmount || 0);
+      const paid = Number(sale.paid ?? sale.total ?? 0);
+      const remaining = Number(sale.remaining || 0);
+      const paymentLabel = sale.paymentMethod === 'credit' ? 'آجل / دين' : 'نقدي';
+      const receiptNo = safeText(String(sale.id).slice(-8).toUpperCase());
+      popup.document.open();
+      popup.document.write(`<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>وصل هلالي</title>
+      <style>
+        *{box-sizing:border-box}body{font-family:Tahoma,Arial,sans-serif;color:#202b2a;margin:0;padding:20px;background:#fff;direction:rtl}
+        .receipt{max-width:720px;margin:auto;border:1px solid #d9e3df;border-radius:12px;padding:22px}
+        header{text-align:center;border-bottom:2px solid #b8944d;padding-bottom:14px;margin-bottom:16px}
+        h1{margin:0 0 6px;color:#176b63;font-size:28px}header p{margin:4px 0;color:#687571;font-size:13px}
+        .meta{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;font-size:13px;margin:12px 0 18px}
+        .customer{background:#f5f8f6;padding:10px 12px;border-radius:8px;margin-bottom:14px;font-size:13px;line-height:1.9}
+        table{width:100%;border-collapse:collapse;font-size:12px}th,td{padding:9px 6px;border-bottom:1px solid #e5ebe8;text-align:center}th{background:#edf4f1;color:#24564f}.name{text-align:right}
+        .totals{width:min(100%,360px);margin:16px 0 0 auto;font-size:13px}.line{display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px dashed #dce5e1}.grand{font-weight:bold;color:#176b63;font-size:17px;border-bottom:2px solid #b8944d}
+        .thanks{text-align:center;color:#65736e;font-size:12px;margin-top:24px;padding-top:12px;border-top:1px dashed #cbd8d2}
+        .actions{text-align:center;margin:18px auto}.actions button{background:#176b63;color:white;border:0;border-radius:8px;padding:11px 22px;font-size:15px}
+        @media print{body{padding:0}.receipt{border:0;border-radius:0;padding:8mm;max-width:none}.actions{display:none}@page{size:auto;margin:8mm}}
+      </style></head><body><main class="receipt">
+        <header><h1>هلالي</h1><p>وصل بيع دوائي</p><p>شكراً لثقتكم بنا</p></header>
+        <div class="meta"><span>رقم الوصل: <b>${receiptNo}</b></span><span>التاريخ: <b>${safeText(dateText)}</b></span></div>
+        ${sale.paymentMethod === 'credit' ? `<div class="customer"><b>اسم الزبون:</b> ${safeText(sale.customerName || '—')}<br><b>رقم الهاتف:</b> ${safeText(sale.customerPhone || '—')}<br><b>طريقة الدفع:</b> ${paymentLabel}</div>` : `<div class="customer"><b>طريقة الدفع:</b> ${paymentLabel}</div>`}
+        <table><thead><tr><th>#</th><th>اسم الدواء</th><th>الكمية</th><th>سعر الوحدة</th><th>الإجمالي</th></tr></thead><tbody>${rows}</tbody></table>
+        <section class="totals"><div class="line"><span>المجموع قبل الخصم</span><b>${money(subtotal)}</b></div>
+        ${discount > 0 ? `<div class="line"><span>الخصم</span><b>− ${money(discount)}</b></div>` : ''}
+        <div class="line grand"><span>الإجمالي النهائي</span><b>${money(sale.total)}</b></div>
+        <div class="line"><span>المدفوع</span><b>${money(paid)}</b></div>
+        <div class="line"><span>المتبقي</span><b>${money(remaining)}</b></div></section>
+        <div class="thanks">نتمنى لكم دوام الصحة والعافية<br>هلالي</div>
+      </main><div class="actions"><button onclick="window.print()">طباعة / حفظ PDF</button></div>
+      <script>window.onload=()=>setTimeout(()=>window.print(),350);<\/script></body></html>`);
+      popup.document.close();
     }
 
     function customerSales() {
