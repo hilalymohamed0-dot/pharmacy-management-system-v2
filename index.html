@@ -165,13 +165,25 @@
   </style>
 </head>
 <body>
+  <div id="authGate" style="position:fixed;inset:0;z-index:9999;background:#f4f7f6;display:flex;align-items:center;justify-content:center;padding:20px">
+    <div style="background:#fff;border-radius:16px;padding:22px;width:100%;max-width:380px;box-shadow:0 4px 16px #0002;text-align:center">
+      <div style="font-size:40px">💊</div>
+      <h2 style="margin:6px 0 14px">إدارة صيدليتي</h2>
+      <div id="gateForm">
+        <input id="loginEmail" type="email" dir="ltr" placeholder="الإيميل" style="width:100%;padding:12px;margin-bottom:8px;border:1px solid #cfd8d5;border-radius:8px;font-size:16px">
+        <input id="loginPass" type="password" dir="ltr" placeholder="كلمة المرور" style="width:100%;padding:12px;margin-bottom:10px;border:1px solid #cfd8d5;border-radius:8px;font-size:16px">
+        <button id="loginBtn" style="width:100%;padding:12px;border:0;border-radius:8px;background:#0f8b6d;color:#fff;font-size:16px">دخول</button>
+      </div>
+      <p id="gateMsg" style="color:#c0392b;font-size:14px;min-height:20px;margin:12px 0 0"></p>
+    </div>
+  </div>
   <header>
     <div class="header-row">
       <div>
         <h1>💊 إدارة صيدليتي</h1>
         <p>إدارة المخزون والأدوية والمبيعات</p>
       </div>
-      <div class="offline-pill" id="connectionStatus">● وضع محلي</div>
+      <div style="display:flex;flex-direction:column;gap:6px;align-items:flex-end"><div class="offline-pill" id="connectionStatus">● وضع محلي</div><button id="logoutBtn" style="display:none;background:transparent;color:inherit;border:1px solid currentColor;border-radius:8px;padding:2px 10px;font-size:12px">خروج</button></div>
     </div>
   </header>
 
@@ -193,7 +205,7 @@
         <button class="quick" onclick="openAddForm()"><span>➕</span>إضافة دواء</button>
         <button class="quick" onclick="showPage('inventory')"><span>📋</span>عرض المخزون</button>
       </div>
-      <div class="notice">تنبيه: البيانات في هذه النسخة تُحفظ على هذا المتصفح والهاتف فقط. لم تتم إضافة المزامنة السحابية بعد.</div>
+      <div class="notice">☁️ البيانات تتزامن تلقائياً مع السحابة (Firebase) ويمكن فتحها من أي جهاز بنفس الحساب.</div>
     </section>
 
     <section class="page" id="page-inventory">
@@ -1360,5 +1372,119 @@
     renderReports();
     renderDebts();
   </script>
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
+import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, collection, doc, onSnapshot, writeBatch } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+
+const app = initializeApp({
+  apiKey: "AIzaSyBJlsPvnICfR7Dh9UnnRGsoP6boCdpJp20",
+  authDomain: "hilaly-pharmacy.firebaseapp.com",
+  projectId: "hilaly-pharmacy",
+  storageBucket: "hilaly-pharmacy.firebasestorage.app",
+  messagingSenderId: "629619773037",
+  appId: "1:629619773037:web:66d7bd4d4e3887c211b964"
+});
+const auth = getAuth(app);
+const db = initializeFirestore(app, { localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }) });
+
+// الأنواع الأربعة: كل عنصر يُحفظ كمستند مستقل داخل مجموعة باسم النوع
+const K = {
+  medicines:        { key: STORAGE_KEY,           get: () => medicines,        set: v => { medicines = v; } },
+  sales:            { key: SALES_KEY,             get: () => sales,            set: v => { sales = v; } },
+  receipts:         { key: RECEIPTS_KEY,          get: () => receipts,         set: v => { receipts = v; } },
+  supplierPayments: { key: SUPPLIER_PAYMENTS_KEY, get: () => supplierPayments, set: v => { supplierPayments = v; } }
+};
+const kinds = Object.keys(K);
+const cloud = {}, ready = {};
+let unsubs = [], gateTimer = null;
+const $ = id => document.getElementById(id);
+
+const canon = o => JSON.stringify(o, (k, v) => v && typeof v === 'object' && !Array.isArray(v)
+  ? Object.keys(v).sort().reduce((a, x) => (a[x] = v[x], a), {}) : v);
+const toMap = arr => { const m = {}; (arr || []).forEach(x => { if (x && x.id != null) m[String(x.id)] = canon(x); }); return m; };
+const same = (a, b) => { const ka = Object.keys(a), kb = Object.keys(b); return ka.length === kb.length && ka.every(k => a[k] === b[k]); };
+const migrated = kind => localStorage.getItem('cloud_migrated_' + kind) === '1';
+
+function writeOps(kind, ops) {
+  for (let i = 0; i < ops.length; i += 400) {
+    const b = writeBatch(db);
+    ops.slice(i, i + 400).forEach(([t, id, data]) => t === 'set' ? b.set(doc(db, kind, id), data) : b.delete(doc(db, kind, id)));
+    b.commit().catch(e => showToast('تعذر الرفع للسحابة: ' + (e.code || e.message)));
+  }
+}
+
+function push(kind) {
+  if (!ready[kind]) return;
+  const next = toMap(K[kind].get()), prev = cloud[kind] || {}, ops = [];
+  for (const id in next) if (prev[id] !== next[id]) ops.push(['set', id, JSON.parse(next[id])]);
+  for (const id in prev) if (!(id in next)) ops.push(['del', id]);
+  cloud[kind] = next;
+  if (ops.length) writeOps(kind, ops);
+}
+
+// نلف دوال الحفظ الموجودة: تحفظ محلياً كما كانت ثم ترفع التغييرات
+const wrap = (fn, kind) => { const orig = window[fn]; window[fn] = function () { const ok = orig.apply(this, arguments); if (ok) push(kind); return ok; }; };
+wrap('saveMedicines', 'medicines'); wrap('saveSales', 'sales'); wrap('saveReceipts', 'receipts'); wrap('saveSupplierPayments', 'supplierPayments');
+
+function rerender() { try { renderDashboard(); renderInventory(); renderSell(); renderReports(); renderDebts(); } catch (e) {} }
+
+function onSnap(kind, snap) {
+  const docs = snap.docs.map(d => { const x = d.data(); if (x.id == null) x.id = d.id; return x; });
+  if (snap.metadata.fromCache && !docs.length && !migrated(kind)) return; // ننتظر رد السحابة
+  const cm = toMap(docs);
+  const local = K[kind].get();
+  if (!migrated(kind)) { // أول مرة: نرفع بيانات هذا الجهاز الموجودة محلياً فقط
+    const only = (local || []).filter(x => x && x.id != null && !(String(x.id) in cm));
+    if (only.length) writeOps(kind, only.map(x => ['set', String(x.id), JSON.parse(canon(x))]));
+    only.forEach(x => { cm[String(x.id)] = canon(x); docs.push(x); });
+    localStorage.setItem('cloud_migrated_' + kind, '1');
+  }
+  cloud[kind] = cm; ready[kind] = true;
+  if (!same(cm, toMap(local))) {
+    const byId = {}; docs.forEach(x => byId[String(x.id)] = x);
+    const keep = (local || []).filter(x => x && String(x.id) in byId).map(x => byId[String(x.id)]);
+    const have = new Set(keep.map(x => String(x.id)));
+    const added = docs.filter(x => !have.has(String(x.id))).sort((a, b) => String(a.date || a.createdAt || '').localeCompare(String(b.date || b.createdAt || '')));
+    const arr = keep.concat(added);
+    K[kind].set(arr);
+    try { localStorage.setItem(K[kind].key, JSON.stringify(arr)); } catch (e) {}
+    rerender();
+  }
+  $('connectionStatus').textContent = snap.metadata.fromCache ? '● محلي (بانتظار السحابة)' : '● متزامن';
+  checkGate();
+}
+
+function checkGate() {
+  if (kinds.every(k => ready[k])) { clearTimeout(gateTimer); $('authGate').style.display = 'none'; }
+}
+
+function startSync() {
+  $('gateForm').style.display = 'none';
+  $('gateMsg').textContent = 'جاري مزامنة البيانات…';
+  gateTimer = setTimeout(() => { $('gateMsg').textContent = 'المزامنة بطيئة، تأكد من الإنترنت وانتظر قليلاً…'; }, 8000);
+  kinds.forEach(kind => unsubs.push(onSnapshot(collection(db, kind), s => onSnap(kind, s),
+    e => { $('gateMsg').textContent = e.code === 'permission-denied' ? 'ليس لديك صلاحية. تأكد من القواعد (Rules).' : 'خطأ: ' + e.code; })));
+}
+
+onAuthStateChanged(auth, u => {
+  unsubs.forEach(f => f()); unsubs = [];
+  kinds.forEach(k => { ready[k] = false; });
+  $('logoutBtn').style.display = u ? '' : 'none';
+  if (u) { $('authGate').style.display = 'flex'; startSync(); }
+  else { $('authGate').style.display = 'flex'; $('gateForm').style.display = ''; $('gateMsg').textContent = ''; }
+});
+
+$('loginBtn').onclick = async () => {
+  $('gateMsg').textContent = '';
+  try { await signInWithEmailAndPassword(auth, $('loginEmail').value.trim(), $('loginPass').value); }
+  catch (e) {
+    const m = { 'auth/invalid-credential': 'الإيميل أو كلمة المرور غلط', 'auth/invalid-email': 'الإيميل غير صحيح', 'auth/too-many-requests': 'محاولات كثيرة، انتظر قليلاً', 'auth/network-request-failed': 'لا يوجد إنترنت', 'auth/operation-not-allowed': 'فعّل Email/Password من Firebase' };
+    $('gateMsg').textContent = m[e.code] || e.code;
+  }
+};
+$('logoutBtn').onclick = () => { if (confirm('تسجيل الخروج؟')) signOut(auth); };
+</script>
+
 </body>
 </html>
