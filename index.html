@@ -204,6 +204,10 @@
       <div class="toolbar">
         <input id="searchInput" type="search" placeholder="ابحث باسم الدواء أو الباركود..." oninput="renderInventory()">
       </div>
+      <div class="form-grid" style="margin-bottom:12px">
+        <div class="field"><label for="categoryFilter">تصفية حسب التصنيف</label><select id="categoryFilter" onchange="renderInventory()"><option value="">كل التصنيفات</option></select></div>
+        <div class="field"><label for="supplierFilter">تصفية حسب المورد</label><select id="supplierFilter" onchange="renderInventory()"><option value="">كل الموردين</option></select></div>
+      </div>
       <div class="actions" style="margin-bottom:12px">
         <button class="btn secondary small" onclick="setFilter('all')">كل الأدوية</button>
         <button class="btn secondary small" onclick="setFilter('low')">منخفضة الكمية</button>
@@ -550,12 +554,35 @@
       return days <= 90;
     }
 
+    function refreshInventoryFilterOptions() {
+      const categorySelect = document.getElementById('categoryFilter');
+      const supplierSelect = document.getElementById('supplierFilter');
+      if (!categorySelect || !supplierSelect) return;
+      const selectedCategory = categorySelect.value;
+      const selectedSupplier = supplierSelect.value;
+      const categories = [...new Set(medicines.map(m => String(m.category || '').trim()).filter(Boolean))]
+        .sort((a, b) => a.localeCompare(b, 'ar'));
+      const suppliers = [...new Set(medicines.map(m => String(m.supplier || '').trim()).filter(Boolean))]
+        .sort((a, b) => a.localeCompare(b, 'ar'));
+      categorySelect.innerHTML = '<option value="">كل التصنيفات</option>' +
+        categories.map(v => `<option value="${safeText(v)}">${safeText(v)}</option>`).join('');
+      supplierSelect.innerHTML = '<option value="">كل الموردين</option>' +
+        suppliers.map(v => `<option value="${safeText(v)}">${safeText(v)}</option>`).join('');
+      categorySelect.value = categories.includes(selectedCategory) ? selectedCategory : '';
+      supplierSelect.value = suppliers.includes(selectedSupplier) ? selectedSupplier : '';
+    }
+
     function renderInventory() {
       const list = document.getElementById('medicineList');
+      refreshInventoryFilterOptions();
       const query = (document.getElementById('searchInput')?.value || '').trim().toLowerCase();
+      const category = document.getElementById('categoryFilter')?.value || '';
+      const supplier = document.getElementById('supplierFilter')?.value || '';
       let filtered = medicines.filter(m =>
         (String(m.name || '').toLowerCase().includes(query) ||
-         String(m.barcode || '').toLowerCase().includes(query))
+         String(m.barcode || '').toLowerCase().includes(query)) &&
+        (!category || String(m.category || '').trim() === category) &&
+        (!supplier || String(m.supplier || '').trim() === supplier)
       );
       if (currentFilter === 'low') filtered = filtered.filter(m => Number(m.quantity) <= Number(m.minQuantity));
       if (currentFilter === 'expiry') filtered = filtered.filter(m => isNearExpiry(m.expiryDate));
@@ -649,6 +676,15 @@
         });
     }
 
+    function getAvailableAlternatives(medicine) {
+      const category = norm(medicine?.category || '');
+      if (!category) return [];
+      return medicines
+        .filter(m => m.id !== medicine.id && norm(m.category || '') === category && Number(m.quantity || 0) > 0)
+        .sort((a, b) => Number(b.quantity || 0) - Number(a.quantity || 0))
+        .slice(0, 4);
+    }
+
     function renderSellResults() {
       const box = document.getElementById('sellResults');
       const q = document.getElementById('sellSearch').value;
@@ -657,9 +693,20 @@
       if (!found.length) { box.innerHTML = '<div class="empty">لا يوجد دواء بهذا الاسم أو الباركود.</div>'; return; }
       box.innerHTML = found.map(m => {
         const out = Number(m.quantity) <= 0;
-        return `<button class="sell-hit" ${out ? 'disabled' : ''} onclick="addToCart('${safeText(m.id)}', true)">
-          <span><b>${safeText(m.name)}</b><br><span class="muted">${out ? 'نفد من المخزون' : 'المتوفر: ' + number(m.quantity)}${m.expiryDate ? ' · الصلاحية: ' + safeText(m.expiryDate) : ''}</span></span>
-          <span class="price">${money(m.salePrice)}</span></button>`;
+        const alternatives = out ? getAvailableAlternatives(m) : [];
+        const alternativesHtml = alternatives.length ? `
+          <div class="notice" style="margin:5px 0 9px">
+            <b>بدائل متوفرة من التصنيف نفسه (${safeText(m.category)})</b>
+            ${alternatives.map(a => `<div class="medicine-buttons" style="justify-content:space-between;margin-top:7px">
+              <span><b>${safeText(a.name)}</b><br><small class="muted">المتوفر: ${number(a.quantity)} · ${money(a.salePrice)}</small></span>
+              <button class="btn small" onclick="addToCart('${safeText(a.id)}', true)">إضافة البديل</button>
+            </div>`).join('')}
+          </div>` : (out ? '<div class="muted" style="padding:4px 8px 8px">لا توجد بدائل متوفرة ضمن التصنيف نفسه.</div>' : '');
+        return `<div>
+          <button class="sell-hit" ${out ? 'disabled' : ''} onclick="addToCart('${safeText(m.id)}', true)">
+            <span><b>${safeText(m.name)}</b><br><span class="muted">${out ? 'نفد من المخزون' : 'المتوفر: ' + number(m.quantity)}${m.expiryDate ? ' · الصلاحية: ' + safeText(m.expiryDate) : ''}</span></span>
+            <span class="price">${money(m.salePrice)}</span>
+          </button>${alternativesHtml}</div>`;
       }).join('');
     }
 
