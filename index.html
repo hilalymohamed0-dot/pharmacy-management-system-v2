@@ -294,6 +294,15 @@
         </div>
       </div>
       <div class="notice">احفظ النسخة الاحتياطية بشكل دوري. لا تعتمد على بقاء البيانات في المتصفح وحده، فقد تُحذف عند مسح بيانات المتصفح أو تغيير الهاتف.</div>
+      <div class="form-card" style="margin-top:14px">
+        <h3 style="margin-top:0">💊 استيراد قاعدة الأدوية المشتركة</h3>
+        <p class="muted">استورد ملف JSON يحتوي على بيانات الأدوية الأساسية إلى قاعدة Firebase المشتركة. لن تُرفع أسعار الشراء أو البيع أو الكمية أو الصلاحية.</p>
+        <input id="drugCatalogFile" type="file" accept=".json,application/json">
+        <div class="backup-row">
+          <button class="btn" type="button" onclick="importDrugCatalogFile()">استيراد الأدوية إلى Firebase</button>
+        </div>
+        <div id="drugCatalogImportStatus" class="catalog-status" aria-live="polite">اختر ملف JSON ثم اضغط استيراد. الأدوية الموجودة مسبقاً سيتم تخطيها.</div>
+      </div>
     </section>
   </main>
 
@@ -1524,6 +1533,72 @@ window.saveDrugToSharedCatalog = async function (drug) {
     return {ok:false, message:e.code || e.message || 'خطأ غير معروف'};
   }
 };
+
+// استيراد جماعي لكتالوج الأدوية من ملف JSON مع منع التكرار وعدم استيراد بيانات المخزون.
+window.importDrugCatalogFile = async function () {
+  const input = $('drugCatalogFile');
+  const status = $('drugCatalogImportStatus');
+  const file = input?.files?.[0];
+  if (!file) { status.textContent = 'اختر ملف JSON أولاً.'; return; }
+  if (!auth.currentUser) { status.textContent = 'يجب تسجيل الدخول أولاً.'; return; }
+  if (!catalogReady) { status.textContent = 'قاعدة الأدوية لم تكتمل مزامنتها بعد. انتظر قليلاً ثم أعد المحاولة.'; return; }
+
+  status.textContent = 'جاري قراءة الملف والتحقق من بياناته…';
+  try {
+    const parsed = JSON.parse(await file.text());
+    const rows = Array.isArray(parsed) ? parsed : (Array.isArray(parsed.drugs) ? parsed.drugs : null);
+    if (!rows) throw new Error('يجب أن يحتوي الملف على قائمة أدوية بصيغة JSON.');
+
+    const existingIds = new Set(sharedDrugCatalog.map(d => String(d.id)));
+    const newRows = new Map();
+    let invalid = 0, duplicates = 0;
+
+    for (const row of rows) {
+      if (!row || typeof row !== 'object' || Array.isArray(row) || !String(row.name || '').trim()) {
+        invalid++; continue;
+      }
+      const name = String(row.name).trim();
+      const strength = String(row.strength || '').trim();
+      const dosageForm = String(row.dosageForm || '').trim();
+      const id = normalizeDrugText([name, strength, dosageForm].filter(Boolean).join('_'))
+        .replace(/[^a-z0-9_\\u0600-\\u06FF-]/g, '_').slice(0, 180) || ('drug_' + Date.now() + '_' + newRows.size);
+      if (existingIds.has(id) || newRows.has(id)) { duplicates++; continue; }
+
+      // حقول الكتالوج الأساسية فقط: لا أسعار ولا كميات ولا صلاحيات.
+      newRows.set(id, {
+        id, name,
+        barcode: String(row.barcode || '').trim(),
+        activeIngredient: String(row.activeIngredient || '').trim(),
+        strength, dosageForm,
+        manufacturer: String(row.manufacturer || '').trim(),
+        category: String(row.category || '').trim(),
+        source: String(row.source || '').trim(),
+        sourceUrl: String(row.sourceUrl || '').trim(),
+        recordStatus: String(row.recordStatus || 'imported_needs_verification').trim(),
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString()
+      });
+    }
+
+    if (!newRows.size) {
+      status.textContent = `لم تتم إضافة أدوية جديدة. المكرر: ${duplicates}، غير الصالح: ${invalid}.`;
+      return;
+    }
+
+    const entries = [...newRows.entries()];
+    for (let i = 0; i < entries.length; i += 400) {
+      const batch = writeBatch(db);
+      entries.slice(i, i + 400).forEach(([id, record]) => batch.set(doc(db, 'drug_catalog', id), record));
+      await batch.commit();
+    }
+    status.textContent = `اكتمل الاستيراد: أُضيف ${newRows.size} دواء، تم تخطي ${duplicates} مكرر، واستبعاد ${invalid} سجل غير صالح.`;
+    showToast(`تم استيراد ${newRows.size} دواء إلى القاعدة المشتركة.`);
+    input.value = '';
+  } catch (error) {
+    status.textContent = 'تعذر الاستيراد: ' + (error.code || error.message || 'تحقق من الملف والاتصال والصلاحيات.');
+  }
+};
+
 
 const canon = o => JSON.stringify(o, (k, v) => v && typeof v === 'object' && !Array.isArray(v)
   ? Object.keys(v).sort().reduce((a, x) => (a[x] = v[x], a), {}) : v);
