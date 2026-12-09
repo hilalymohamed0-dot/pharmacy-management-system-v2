@@ -1465,6 +1465,15 @@ function normalizeDrugText(value) {
     .replace(/[أإآ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه').trim();
 }
 
+function sharedDrugId(name, strength, dosageForm) {
+  const raw = [name, strength, dosageForm].filter(Boolean).join('_');
+  return normalizeDrugText(raw)
+    .replace(/[^a-z0-9_\u0600-\u06FF-]/g, '_')
+    .replace(/_+/g, '_')
+    .replace(/^_+|_+$/g, '')
+    .slice(0, 180) || ('drug_' + Date.now());
+}
+
 function searchSharedCatalog(term) {
   const q = normalizeDrugText(term);
   if (!q) return [];
@@ -1513,8 +1522,7 @@ window.saveDrugToSharedCatalog = async function (drug) {
   if (!catalogReady) return {ok:false, message:'قاعدة الأدوية لم تكتمل مزامنتها'};
   const name = String(drug.name || '').trim();
   if (!name) return {ok:false, message:'اسم الدواء فارغ'};
-  const key = normalizeDrugText([name, drug.strength, drug.dosageForm].filter(Boolean).join('_')).replace(/[^a-z0-9_\u0600-\u06FF-]/g, '_').slice(0, 180);
-  const id = key || ('drug_' + Date.now());
+  const id = sharedDrugId(name, String(drug.strength || '').trim(), String(drug.dosageForm || '').trim());
   const existing = sharedDrugCatalog.find(d => d.id === id);
   const record = {
     id, name, barcode: String(drug.barcode || '').trim(),
@@ -1546,7 +1554,7 @@ window.importDrugCatalogFile = async function () {
   status.textContent = 'جاري قراءة الملف والتحقق من بياناته…';
   try {
     const parsed = JSON.parse(await file.text());
-    const rows = Array.isArray(parsed) ? parsed : (Array.isArray(parsed.drugs) ? parsed.drugs : null);
+    const rows = Array.isArray(parsed) ? parsed : (Array.isArray(parsed?.drugs) ? parsed.drugs : null);
     if (!rows) throw new Error('يجب أن يحتوي الملف على قائمة أدوية بصيغة JSON.');
 
     const existingIds = new Set(sharedDrugCatalog.map(d => String(d.id)));
@@ -1560,12 +1568,11 @@ window.importDrugCatalogFile = async function () {
       const name = String(row.name).trim();
       const strength = String(row.strength || '').trim();
       const dosageForm = String(row.dosageForm || '').trim();
-      const id = normalizeDrugText([name, strength, dosageForm].filter(Boolean).join('_'))
-        .replace(/[^a-z0-9_\\u0600-\\u06FF-]/g, '_').slice(0, 180) || ('drug_' + Date.now() + '_' + newRows.size);
+      const id = sharedDrugId(name, strength, dosageForm);
       if (existingIds.has(id) || newRows.has(id)) { duplicates++; continue; }
 
-      // حقول الكتالوج الأساسية فقط: لا أسعار ولا كميات ولا صلاحيات.
-      newRows.set(id, {
+      // نرفع بيانات الدواء الأساسية فقط، دون أي بيانات مخزون أو أسعار.
+      const record = {
         id, name,
         barcode: String(row.barcode || '').trim(),
         activeIngredient: String(row.activeIngredient || '').trim(),
@@ -1577,7 +1584,8 @@ window.importDrugCatalogFile = async function () {
         recordStatus: String(row.recordStatus || 'imported_needs_verification').trim(),
         createdAt: new Date().toISOString(),
         updatedAt: new Date().toISOString()
-      });
+      };
+      newRows.set(id, record);
     }
 
     if (!newRows.size) {
@@ -1586,16 +1594,24 @@ window.importDrugCatalogFile = async function () {
     }
 
     const entries = [...newRows.entries()];
+    let added = 0;
     for (let i = 0; i < entries.length; i += 400) {
       const batch = writeBatch(db);
-      entries.slice(i, i + 400).forEach(([id, record]) => batch.set(doc(db, 'drug_catalog', id), record));
+      const part = entries.slice(i, i + 400);
+      for (const [id, record] of part) {
+        if (!id || id.includes('/')) throw new Error('معرّف دواء غير صالح: ' + id);
+        batch.set(doc(db, 'drug_catalog', id), record);
+      }
       await batch.commit();
+      added += part.length;
     }
-    status.textContent = `اكتمل الاستيراد: أُضيف ${newRows.size} دواء، تم تخطي ${duplicates} مكرر، واستبعاد ${invalid} سجل غير صالح.`;
-    showToast(`تم استيراد ${newRows.size} دواء إلى القاعدة المشتركة.`);
+    status.textContent = `اكتمل الاستيراد: أُضيف ${added} دواء، تم تخطي ${duplicates} مكرر، واستبعاد ${invalid} سجل غير صالح.`;
+    showToast(`تم استيراد ${added} دواء إلى القاعدة المشتركة.`);
     input.value = '';
   } catch (error) {
-    status.textContent = 'تعذر الاستيراد: ' + (error.code || error.message || 'تحقق من الملف والاتصال والصلاحيات.');
+    const detail = [error.code, error.message].filter(Boolean).join(' — ');
+    status.textContent = 'تعذر الاستيراد: ' + (detail || 'خطأ غير معروف. تحقق من الملف والاتصال والصلاحيات.');
+    console.error('Drug catalog import failed:', error);
   }
 };
 
