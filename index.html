@@ -1398,7 +1398,7 @@
               const raw = codes[0].rawValue;
               stopScanner();
               if (scanTarget === 'sell') handleBarcode(raw, false);
-              else { document.getElementById('medicineBarcode').value = raw; showToast('تم التقاط الباركود.'); }
+              else { window.lookupSharedDrugByBarcode(raw); }
               return;
             }
           } catch (e) {}
@@ -1501,6 +1501,43 @@ window.searchSharedDrugCatalog = function () {
 function escapeCatalogText(value) {
   return String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 }
+
+// البحث التلقائي عن الدواء عند مسح الباركود أو إدخاله.
+window.lookupSharedDrugByBarcode = function (rawBarcode) {
+  const barcode = String(rawBarcode || '').trim();
+  if (!barcode) return;
+  const barcodeInput = $('medicineBarcode');
+  const status = $('catalogStatus');
+  if (barcodeInput) barcodeInput.value = barcode;
+  if (!catalogReady) {
+    if (status) status.textContent = 'تم التقاط الباركود، لكن قاعدة الأدوية لم تكتمل مزامنتها بعد.';
+    showToast('تم التقاط الباركود؛ انتظر اتصال قاعدة الأدوية ثم أعد المحاولة.');
+    return;
+  }
+  const match = sharedDrugCatalog.find(d => String(d.barcode || '').trim() === barcode);
+  if (!match) {
+    if (status) status.textContent = 'هذا الباركود غير موجود في القاعدة المشتركة. أدخل اسم الدواء واحفظه مع هذا الباركود ليتعرف عليه التطبيق مستقبلاً.';
+    showToast('الباركود غير مسجل بعد. أدخل اسم الدواء مرة واحدة لربطه به.');
+    $('medicineName')?.focus();
+    return;
+  }
+  $('medicineName').value = match.name || '';
+  $('medicineActiveIngredient').value = match.activeIngredient || '';
+  $('medicineStrength').value = match.strength || '';
+  $('medicineDosageForm').value = match.dosageForm || '';
+  $('medicineManufacturer').value = match.manufacturer || '';
+  $('medicineCategory').value = match.category || '';
+  $('catalogResults').style.display = 'none';
+  $('publishToCatalog').checked = false;
+  if (status) status.textContent = 'تم التعرف على الدواء من الباركود: ' + (match.name || '');
+  showToast('تم التعرف على الدواء: ' + (match.name || ''));
+};
+
+// يدعم أيضاً قارئ الباركود الذي يكتب الرقم داخل الحقل.
+$('medicineBarcode')?.addEventListener('change', event => {
+  const value = event.target.value.trim();
+  if (value) window.lookupSharedDrugByBarcode(value);
+});
 
 window.selectSharedDrug = function (index) {
   const d = (window._catalogSearchResults || [])[index];
