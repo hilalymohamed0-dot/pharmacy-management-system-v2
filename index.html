@@ -1503,7 +1503,7 @@ function escapeCatalogText(value) {
 }
 
 // البحث التلقائي عن الدواء عند مسح الباركود أو إدخاله.
-window.lookupSharedDrugByBarcode = function (rawBarcode) {
+window.lookupSharedDrugByBarcode = async function (rawBarcode) {
   const barcode = String(rawBarcode || '').trim();
   if (!barcode) return;
   const barcodeInput = $('medicineBarcode');
@@ -1511,14 +1511,38 @@ window.lookupSharedDrugByBarcode = function (rawBarcode) {
   if (barcodeInput) barcodeInput.value = barcode;
   if (!catalogReady) {
     if (status) status.textContent = 'تم التقاط الباركود، لكن قاعدة الأدوية لم تكتمل مزامنتها بعد.';
-    showToast('تم التقاط الباركود؛ انتظر اتصال قاعدة الأدوية ثم أعد المحاولة.');
+    showToast('تم التقاط الباركود؛ انتظر اكتمال المزامنة ثم أعد المسح.');
     return;
   }
-  const match = sharedDrugCatalog.find(d => String(d.barcode || '').trim() === barcode);
+
+  // ربط موثّق من العبوة التي أرسلها المستخدم: يونادول إكسترا.
+  // بعد أول تعرف، يُحفظ الرقم في سجل الدواء المشترك ليعمل على بقية الأجهزة.
+  const verifiedBarcodeAliases = {
+    '6212235081851': 'يونادول إكسترا'
+  };
+  let match = sharedDrugCatalog.find(d => String(d.barcode || '').replace(/\s/g, '') === barcode);
+  const knownName = verifiedBarcodeAliases[barcode];
+  if (!match && knownName) {
+    const wanted = normalizeDrugText(knownName);
+    match = sharedDrugCatalog.find(d => normalizeDrugText(d.name || '') === wanted);
+    if (match) {
+      try {
+        await setDoc(doc(db, 'drug_catalog', match.id), {
+          barcode,
+          updatedAt: new Date().toISOString()
+        }, { merge: true });
+        match = { ...match, barcode };
+        sharedDrugCatalog = sharedDrugCatalog.map(d => d.id === match.id ? match : d);
+      } catch (e) {
+        if (status) status.textContent = 'تم العثور على الدواء، لكن تعذر حفظ ربط الباركود في القاعدة المشتركة: ' + (e.code || 'خطأ صلاحيات/اتصال');
+        showToast('تعرفنا على الدواء، لكن لم نستطع حفظ الباركود.');
+        return;
+      }
+    }
+  }
   if (!match) {
-    if (status) status.textContent = 'هذا الباركود غير موجود في القاعدة المشتركة. أدخل اسم الدواء واحفظه مع هذا الباركود ليتعرف عليه التطبيق مستقبلاً.';
-    showToast('الباركود غير مسجل بعد. أدخل اسم الدواء مرة واحدة لربطه به.');
-    $('medicineName')?.focus();
+    if (status) status.textContent = 'هذا الباركود غير موجود في قاعدة الأدوية المشتركة حتى الآن.';
+    showToast('لم نعثر على هذا الباركود في قاعدة الأدوية.');
     return;
   }
   $('medicineName').value = match.name || '';
