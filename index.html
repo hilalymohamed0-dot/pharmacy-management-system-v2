@@ -89,6 +89,11 @@
     .form-card { background:white; padding:15px; border:1px solid var(--line); border-radius:15px; }
     .form-actions { display:flex; gap:8px; margin-top:15px; }
     .form-actions button { flex:1; }
+    .catalog-results { display:none; max-height:220px; overflow:auto; border:1px solid var(--line); border-radius:10px; background:#fff; margin-top:6px; }
+    .catalog-result { display:block; width:100%; text-align:right; border:0; border-bottom:1px solid var(--line); background:#fff; padding:10px 12px; color:var(--ink); }
+    .catalog-result:last-child { border-bottom:0; }
+    .catalog-result:active { background:#e8f3f1; }
+    .catalog-status { font-size:11px; color:var(--muted); margin-top:5px; line-height:1.7; }
     .list { display:grid; gap:10px; }
     .medicine {
       background:white; border:1px solid var(--line); border-radius:14px; padding:13px;
@@ -326,7 +331,20 @@
       <form id="medicineForm">
         <input type="hidden" id="medicineId">
         <div class="form-grid">
-          <div class="field full"><label for="medicineName">اسم الدواء *</label><input id="medicineName" required maxlength="100" placeholder="مثال: Paracetamol 500mg"></div>
+          <div class="field full">
+            <label for="medicineName">اسم الدواء *</label>
+            <input id="medicineName" required maxlength="100" placeholder="ابحث عن اسم الدواء التجاري" autocomplete="off" oninput="searchSharedDrugCatalog()">
+            <div id="catalogResults" class="catalog-results"></div>
+            <div id="catalogStatus" class="catalog-status">ابحث في قاعدة الأدوية المشتركة على Firebase، أو اكتب اسماً جديداً لإضافته يدوياً.</div>
+          </div>
+          <div class="field"><label for="medicineActiveIngredient">المادة الفعالة</label><input id="medicineActiveIngredient" maxlength="120" placeholder="مثال: Paracetamol"></div>
+          <div class="field"><label for="medicineStrength">التركيز</label><input id="medicineStrength" maxlength="80" placeholder="مثال: 500 mg"></div>
+          <div class="field"><label for="medicineDosageForm">الشكل الصيدلاني</label>
+            <select id="medicineDosageForm">
+              <option value="">غير محدد</option><option>أقراص</option><option>كبسولات</option><option>شراب</option><option>معلق فموي</option><option>قطرات</option><option>حقن</option><option>أمبول</option><option>كريم</option><option>مرهم</option><option>جل</option><option>تحاميل</option><option>بخاخ</option><option>محلول</option><option>أكياس</option><option>أخرى</option>
+            </select>
+          </div>
+          <div class="field"><label for="medicineManufacturer">الشركة المصنّعة</label><input id="medicineManufacturer" maxlength="120" placeholder="اسم الشركة"></div>
           <div class="field"><label for="medicineBarcode">الباركود</label><input id="medicineBarcode" maxlength="80" placeholder="أدخل أو امسح الباركود"></div>
           <div class="field" style="display:flex;align-items:end"><button type="button" class="btn secondary" style="width:100%" onclick="startScanner()">📷 مسح بالكاميرا</button></div>
           <div class="field"><label for="medicineCategory">التصنيف</label><input id="medicineCategory" maxlength="60" placeholder="مسكنات، مضادات..."></div>
@@ -337,6 +355,13 @@
           <div class="field"><label for="minQuantity">حد التنبيه عند الكمية</label><input id="minQuantity" type="number" min="0" step="1" value="5" inputmode="numeric"></div>
           <div class="field full"><label for="expiryDate">تاريخ انتهاء الصلاحية</label><input id="expiryDate" type="date"></div>
           <div class="field full"><label for="medicineNotes">ملاحظات</label><textarea id="medicineNotes" rows="2" maxlength="300" placeholder="ملاحظات اختيارية"></textarea></div>
+          <div class="field full">
+            <label style="display:flex;align-items:center;gap:8px;font-weight:normal">
+              <input id="publishToCatalog" type="checkbox" checked style="width:auto">
+              إضافة بيانات الدواء الأساسية إلى قاعدة الأدوية المشتركة على Firebase
+            </label>
+            <div class="catalog-status">لا تُرفع أسعار الشراء والبيع أو الكمية أو الصلاحية إلى القاعدة المشتركة.</div>
+          </div>
         </div>
         <div class="form-actions">
           <button type="button" class="btn light" onclick="closeMedicineForm()">إلغاء</button>
@@ -539,6 +564,9 @@
     function openAddForm() {
       document.getElementById('medicineForm').reset();
       document.getElementById('medicineId').value = '';
+      document.getElementById('catalogResults').style.display = 'none';
+      document.getElementById('catalogStatus').textContent = 'ابحث في قاعدة الأدوية المشتركة على Firebase، أو اكتب اسماً جديداً لإضافته يدوياً.';
+      document.getElementById('publishToCatalog').checked = true;
       document.getElementById('minQuantity').value = '5';
       document.getElementById('formTitle').textContent = 'إضافة دواء جديد';
       document.getElementById('medicineModal').classList.add('show');
@@ -553,7 +581,13 @@
       if (!item) return;
       document.getElementById('medicineId').value = item.id;
       document.getElementById('medicineName').value = item.name || '';
+      document.getElementById('medicineActiveIngredient').value = item.activeIngredient || '';
+      document.getElementById('medicineStrength').value = item.strength || '';
+      document.getElementById('medicineDosageForm').value = item.dosageForm || '';
+      document.getElementById('medicineManufacturer').value = item.manufacturer || '';
       document.getElementById('medicineBarcode').value = item.barcode || '';
+      document.getElementById('catalogResults').style.display = 'none';
+      document.getElementById('publishToCatalog').checked = false;
       document.getElementById('medicineCategory').value = item.category || '';
       document.getElementById('medicineSupplier').value = item.supplier || '';
       document.getElementById('purchasePrice').value = item.purchasePrice ?? 0;
@@ -566,7 +600,7 @@
       document.getElementById('medicineModal').classList.add('show');
     }
 
-    document.getElementById('medicineForm').addEventListener('submit', function(event) {
+    document.getElementById('medicineForm').addEventListener('submit', async function(event) {
       event.preventDefault();
       const id = document.getElementById('medicineId').value;
       const name = document.getElementById('medicineName').value.trim();
@@ -587,6 +621,10 @@
       const item = {
         id: id || (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random()),
         name, barcode,
+        activeIngredient: document.getElementById('medicineActiveIngredient').value.trim(),
+        strength: document.getElementById('medicineStrength').value.trim(),
+        dosageForm: document.getElementById('medicineDosageForm').value.trim(),
+        manufacturer: document.getElementById('medicineManufacturer').value.trim(),
         category: document.getElementById('medicineCategory').value.trim(),
         supplier: document.getElementById('medicineSupplier').value.trim(),
         purchasePrice, salePrice, quantity, minQuantity,
@@ -600,8 +638,19 @@
       else medicines.push(item);
 
       if (saveMedicines()) {
+        const publish = document.getElementById('publishToCatalog').checked;
+        if (publish && typeof window.saveDrugToSharedCatalog === 'function') {
+          const result = await window.saveDrugToSharedCatalog({
+            name: item.name, barcode: item.barcode, activeIngredient: item.activeIngredient,
+            strength: item.strength, dosageForm: item.dosageForm,
+            manufacturer: item.manufacturer, category: item.category
+          });
+          if (!result.ok) showToast('حُفظ الدواء في المخزون، لكن تعذرت إضافته للقاعدة المشتركة: ' + result.message);
+          else showToast(old ? 'تم تحديث الدواء وحفظ بياناته الأساسية في القاعدة المشتركة.' : 'تمت إضافة الدواء للمخزون والقاعدة المشتركة.');
+        } else {
+          showToast(old ? 'تم تحديث بيانات الدواء.' : 'تمت إضافة الدواء وحفظه.');
+        }
         closeMedicineForm();
-        showToast(old ? 'تم تحديث بيانات الدواء.' : 'تمت إضافة الدواء وحفظه على الهاتف.');
         showPage('inventory');
       }
     });
@@ -1375,7 +1424,7 @@
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
 import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
-import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, collection, doc, onSnapshot, writeBatch } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, collection, doc, onSnapshot, writeBatch, setDoc } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 
 const app = initializeApp({
   apiKey: "AIzaSyBJlsPvnICfR7Dh9UnnRGsoP6boCdpJp20",
@@ -1397,8 +1446,84 @@ const K = {
 };
 const kinds = Object.keys(K);
 const cloud = {}, ready = {};
-let unsubs = [], gateTimer = null;
+let unsubs = [], gateTimer = null, catalogUnsub = null;
+let sharedDrugCatalog = [];
+let catalogReady = false;
 const $ = id => document.getElementById(id);
+
+function normalizeDrugText(value) {
+  return String(value || '').toLowerCase().replace(/[ًٌٍَُِّْـ]/g, '')
+    .replace(/[أإآ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه').trim();
+}
+
+function searchSharedCatalog(term) {
+  const q = normalizeDrugText(term);
+  if (!q) return [];
+  return sharedDrugCatalog.filter(d => {
+    const hay = [d.name, d.activeIngredient, d.strength, d.barcode, d.manufacturer].map(normalizeDrugText).join(' ');
+    return hay.includes(q);
+  }).slice(0, 12);
+}
+
+window.searchSharedDrugCatalog = function () {
+  const input = $('medicineName'), box = $('catalogResults'), status = $('catalogStatus');
+  if (!input || !box || !status) return;
+  const q = input.value.trim();
+  if (q.length < 2) { box.style.display = 'none'; status.textContent = catalogReady ? 'اكتب حرفين على الأقل للبحث في قاعدة الأدوية المشتركة.' : 'بانتظار الاتصال بقاعدة الأدوية على Firebase…'; return; }
+  if (!catalogReady) { box.style.display = 'none'; status.textContent = 'قاعدة الأدوية غير جاهزة بعد. تحقق من الاتصال وتسجيل الدخول.'; return; }
+  const matches = searchSharedCatalog(q);
+  box.innerHTML = matches.length ? matches.map((d, i) =>
+    `<button type="button" class="catalog-result" onclick="selectSharedDrug(${i})"><b>${escapeCatalogText(d.name || '')}</b><div class="muted">${escapeCatalogText([d.activeIngredient, d.strength, d.dosageForm, d.manufacturer].filter(Boolean).join(' · '))}</div></button>`
+  ).join('') : '';
+  window._catalogSearchResults = matches;
+  box.style.display = matches.length ? 'block' : 'none';
+  status.textContent = matches.length ? `عُثر على ${matches.length} نتيجة. اختر الدواء لتعبئة بياناته.` : 'لا توجد نتيجة مطابقة. يمكنك إدخال الدواء يدوياً ثم إضافته إلى القاعدة المشتركة.';
+};
+
+function escapeCatalogText(value) {
+  return String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+window.selectSharedDrug = function (index) {
+  const d = (window._catalogSearchResults || [])[index];
+  if (!d) return;
+  $('medicineName').value = d.name || '';
+  $('medicineBarcode').value = d.barcode || '';
+  $('medicineActiveIngredient').value = d.activeIngredient || '';
+  $('medicineStrength').value = d.strength || '';
+  $('medicineDosageForm').value = d.dosageForm || '';
+  $('medicineManufacturer').value = d.manufacturer || '';
+  $('medicineCategory').value = d.category || '';
+  $('catalogResults').style.display = 'none';
+  $('catalogStatus').textContent = 'تم اختيار الدواء من القاعدة المشتركة. أدخل أسعار الصيدلية والكمية والصلاحية.';
+  $('publishToCatalog').checked = false;
+};
+
+window.saveDrugToSharedCatalog = async function (drug) {
+  if (!auth.currentUser) return {ok:false, message:'يجب تسجيل الدخول أولاً'};
+  if (!catalogReady) return {ok:false, message:'قاعدة الأدوية لم تكتمل مزامنتها'};
+  const name = String(drug.name || '').trim();
+  if (!name) return {ok:false, message:'اسم الدواء فارغ'};
+  const key = normalizeDrugText([name, drug.strength, drug.dosageForm].filter(Boolean).join('_')).replace(/[^a-z0-9_\u0600-\u06FF-]/g, '_').slice(0, 180);
+  const id = key || ('drug_' + Date.now());
+  const existing = sharedDrugCatalog.find(d => d.id === id);
+  const record = {
+    id, name, barcode: String(drug.barcode || '').trim(),
+    activeIngredient: String(drug.activeIngredient || '').trim(),
+    strength: String(drug.strength || '').trim(),
+    dosageForm: String(drug.dosageForm || '').trim(),
+    manufacturer: String(drug.manufacturer || '').trim(),
+    category: String(drug.category || '').trim(),
+    updatedAt: new Date().toISOString(),
+    createdAt: existing?.createdAt || new Date().toISOString()
+  };
+  try {
+    await setDoc(doc(db, 'drug_catalog', id), record, {merge:true});
+    return {ok:true};
+  } catch (e) {
+    return {ok:false, message:e.code || e.message || 'خطأ غير معروف'};
+  }
+};
 
 const canon = o => JSON.stringify(o, (k, v) => v && typeof v === 'object' && !Array.isArray(v)
   ? Object.keys(v).sort().reduce((a, x) => (a[x] = v[x], a), {}) : v);
@@ -1469,10 +1594,25 @@ function startSync() {
 
 onAuthStateChanged(auth, u => {
   unsubs.forEach(f => f()); unsubs = [];
+  if (catalogUnsub) { catalogUnsub(); catalogUnsub = null; }
+  catalogReady = false; sharedDrugCatalog = [];
   kinds.forEach(k => { ready[k] = false; });
   $('logoutBtn').style.display = u ? '' : 'none';
-  if (u) { $('authGate').style.display = 'flex'; startSync(); }
-  else { $('authGate').style.display = 'flex'; $('gateForm').style.display = ''; $('gateMsg').textContent = ''; }
+  if (u) {
+    $('authGate').style.display = 'flex';
+    startSync();
+    catalogUnsub = onSnapshot(collection(db, 'drug_catalog'), snap => {
+      sharedDrugCatalog = snap.docs.map(d => ({id:d.id, ...d.data()}));
+      catalogReady = true;
+      const q = $('medicineName')?.value || '';
+      if (q.length >= 2 && $('medicineModal')?.classList.contains('show')) window.searchSharedDrugCatalog();
+    }, e => {
+      catalogReady = false;
+      if ($('catalogStatus')) $('catalogStatus').textContent = 'تعذر تحميل قاعدة الأدوية: ' + (e.code || 'تحقق من صلاحيات Firestore Rules');
+    });
+  } else {
+    $('authGate').style.display = 'flex'; $('gateForm').style.display = ''; $('gateMsg').textContent = '';
+  }
 });
 
 $('loginBtn').onclick = async () => {
