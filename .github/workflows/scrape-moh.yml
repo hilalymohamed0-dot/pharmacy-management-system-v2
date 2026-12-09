@@ -1,0 +1,22 @@
+name: سحب قائمة الأدوية السورية
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  scrape:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python scrape_moh.py
+      - name: حفظ الملف في المستودع
+        run: |
+          git config user.name "github-actions"
+          git config user.email "actions@github.com"
+          git add catalog.json
+          git commit -m "تحديث قائمة الأدوية" || echo "لا تغييرات"
+          git push
