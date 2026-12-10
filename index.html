@@ -348,6 +348,7 @@
           <div class="field"><label for="medicinePack">العبوة</label><input id="medicinePack" maxlength="120" placeholder="مثال: FOR /20/TAB."></div>
           <div class="field"><label for="medicineBarcode">الباركود</label><input id="medicineBarcode" maxlength="80" placeholder="أدخل أو امسح الباركود" inputmode="numeric" onchange="autoFillFromBarcode(this.value)" onkeydown="if(event.key==='Enter'){event.preventDefault();autoFillFromBarcode(this.value);}"></div>
           <div class="field" style="display:flex;align-items:end"><button type="button" class="btn secondary" style="width:100%" onclick="startScanner()">📷 مسح بالكاميرا</button></div>
+          <div class="field full"><label for="medicineBarcodes">باركودات إضافية (اختياري)</label><input id="medicineBarcodes" maxlength="300" placeholder="باركودات ثانية لنفس الدواء، افصل بينها بفاصلة"></div>
           <div class="field"><label for="medicineCategory">التصنيف</label><input id="medicineCategory" maxlength="60" placeholder="مسكنات، مضادات..."></div>
           <div class="field"><label for="medicineSupplier">الشركة / المورد</label><input id="medicineSupplier" maxlength="100" placeholder="اسم الشركة أو المورد"></div>
           <div class="field"><label for="purchasePrice">سعر الشراء (ل.س) *</label><input id="purchasePrice" type="number" min="0" step="1" required inputmode="decimal"></div>
@@ -562,6 +563,17 @@
       if (page === 'sell') { renderSell(); setTimeout(() => document.getElementById('sellSearch').focus(), 50); }
     }
 
+    function getBarcodes(m) {
+      const out = [];
+      const add = v => { v = String(v == null ? '' : v).trim(); if (v && !out.includes(v)) out.push(v); };
+      if (m) { add(m.barcode); (Array.isArray(m.barcodes) ? m.barcodes : []).forEach(add); }
+      return out;
+    }
+    function hasBarcode(m, code) {
+      code = String(code || '').trim();
+      return !!code && getBarcodes(m).includes(code);
+    }
+
     function openAddForm() {
       document.getElementById('medicineForm').reset();
       document.getElementById('medicineId').value = '';
@@ -588,6 +600,7 @@
       document.getElementById('medicineManufacturer').value = item.manufacturer || '';
       document.getElementById('medicinePack').value = item.pack || '';
       document.getElementById('medicineBarcode').value = item.barcode || '';
+      document.getElementById('medicineBarcodes').value = getBarcodes(item).filter(b => b !== (item.barcode || '')).join(', ');
       document.getElementById('catalogResults').style.display = 'none';
       document.getElementById('publishToCatalog').checked = false;
       document.getElementById('medicineCategory').value = item.category || '';
@@ -616,13 +629,15 @@
       if (![purchasePrice, salePrice, quantity, minQuantity].every(v => Number.isFinite(v) && v >= 0)) {
         return showToast('تحقق من الأسعار والكميات المدخلة.');
       }
-      const duplicate = medicines.find(m => m.barcode && barcode && m.barcode === barcode && m.id !== id);
-      if (duplicate) return showToast('هذا الباركود مسجل لدواء آخر.');
+      const extraCodes = document.getElementById('medicineBarcodes').value.split(/[,،\s]+/);
+      const allBarcodes = getBarcodes({ barcode, barcodes: extraCodes });
+      const clash = allBarcodes.find(b => medicines.some(m => m.id !== id && hasBarcode(m, b)));
+      if (clash) return showToast('الباركود ' + clash + ' مسجل لدواء آخر.');
 
       const old = medicines.find(m => m.id === id);
       const item = {
         id: id || (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random()),
-        name, barcode,
+        name, barcode: allBarcodes[0] || '', barcodes: allBarcodes,
         activeIngredient: document.getElementById('medicineActiveIngredient').value.trim(),
         strength: document.getElementById('medicineStrength').value.trim(),
         dosageForm: document.getElementById('medicineDosageForm').value.trim(),
@@ -644,7 +659,7 @@
         const publish = document.getElementById('publishToCatalog').checked;
         if (publish && typeof window.saveDrugToSharedCatalog === 'function') {
           const result = await window.saveDrugToSharedCatalog({
-            name: item.name, barcode: item.barcode, activeIngredient: item.activeIngredient,
+            name: item.name, barcode: item.barcode, barcodes: item.barcodes, activeIngredient: item.activeIngredient,
             strength: item.strength, dosageForm: item.dosageForm,
             manufacturer: item.manufacturer, pack: item.pack, category: item.category
           });
@@ -698,7 +713,7 @@
       const supplier = document.getElementById('supplierFilter')?.value || '';
       let filtered = medicines.filter(m =>
         (String(m.name || '').toLowerCase().includes(query) ||
-         String(m.barcode || '').toLowerCase().includes(query)) &&
+         getBarcodes(m).join(' ').toLowerCase().includes(query)) &&
         (!category || String(m.category || '').trim() === category) &&
         (!supplier || String(m.supplier || '').trim() === supplier)
       );
@@ -787,7 +802,7 @@
     function findSellMatches(q) {
       const n = norm(q);
       if (!n) return [];
-      return medicines.filter(m => norm(m.name).includes(n) || norm(m.barcode).includes(n))
+      return medicines.filter(m => norm(m.name).includes(n) || norm(getBarcodes(m).join(' ')).includes(n))
         .sort((a, b) => {
           const as = norm(a.name).startsWith(n) ? 0 : 1, bs = norm(b.name).startsWith(n) ? 0 : 1;
           return as - bs || String(a.name).localeCompare(String(b.name));
@@ -837,7 +852,7 @@
     }
 
     function handleBarcode(code, fromTyping) {
-      const exact = medicines.find(m => m.barcode && m.barcode === code);
+      const exact = medicines.find(m => hasBarcode(m, code));
       if (exact) { addToCart(exact.id, true); return; }
       const found = findSellMatches(code);
       if (fromTyping && found.length === 1) { addToCart(found[0].id, true); return; }
@@ -1530,8 +1545,25 @@ window.selectSharedDrug = function (index) {
   const d = (window._catalogSearchResults || [])[index];
   if (!d) return;
   const scanned = $('medicineBarcode').value.trim();
+  const catCodes = getBarcodes(d);
+  if (scanned && !$('medicineId').value) {
+    const k = x => [x.name, x.strength, x.pack].map(normalizeDrugText).join('|');
+    const owned = medicines.find(m => k(m) === k(d));
+    if (owned) {
+      const extra = $('medicineBarcodes').value;
+      $('catalogResults').style.display = 'none';
+      editMedicine(owned.id);
+      const all = getBarcodes({ barcode: owned.barcode, barcodes: getBarcodes(owned).concat(catCodes, extra.split(/[,،\s]+/), [scanned]) });
+      $('medicineBarcodes').value = all.filter(b => b !== (owned.barcode || '')).join(', ');
+      $('publishToCatalog').checked = true;
+      showToast('الدواء موجود بمخزونك. أضفت له الباركود الجديد، عدّل الكمية واحفظ.');
+      return;
+    }
+  }
   $('medicineName').value = d.name || '';
-  $('medicineBarcode').value = d.barcode || scanned;
+  const primary = scanned || catCodes[0] || '';
+  $('medicineBarcode').value = primary;
+  $('medicineBarcodes').value = getBarcodes({ barcodes: catCodes.concat(scanned) }).filter(b => b !== primary).join(', ');
   $('medicineActiveIngredient').value = d.activeIngredient || '';
   $('medicineStrength').value = d.strength || '';
   $('medicineDosageForm').value = d.dosageForm || '';
@@ -1539,7 +1571,7 @@ window.selectSharedDrug = function (index) {
   $('medicinePack').value = d.pack || '';
   $('medicineCategory').value = d.category || '';
   $('catalogResults').style.display = 'none';
-  const learn = !!$('medicineBarcode').value && !d.barcode;
+  const learn = !!scanned && !catCodes.includes(scanned);
   $('publishToCatalog').checked = learn;
   $('catalogStatus').textContent = learn
     ? '✅ تم اختيار الدواء. بعد الحفظ سيُربط الباركود به ويتعرف عليه التطبيق تلقائياً في كل مسح لاحق.'
@@ -1550,7 +1582,7 @@ window.selectSharedDrug = function (index) {
 window.findCatalogByBarcode = function (code) {
   const c = String(code || '').trim();
   if (!c) return null;
-  return sharedDrugCatalog.find(d => String(d.barcode || '').trim() === c) || null;
+  return sharedDrugCatalog.find(d => getBarcodes(d).includes(c)) || null;
 };
 
 window.autoFillFromBarcode = function (code) {
@@ -1559,7 +1591,7 @@ window.autoFillFromBarcode = function (code) {
   const status = $('catalogStatus');
   const currentId = $('medicineId').value;
   // 1) already in my inventory?
-  const mine = (typeof medicines !== 'undefined') ? medicines.find(m => m.barcode === code && m.id !== currentId) : null;
+  const mine = (typeof medicines !== 'undefined') ? medicines.find(m => hasBarcode(m, code) && m.id !== currentId) : null;
   if (mine) {
     showToast('«' + mine.name + '» موجود بمخزونك. فتحته للتعديل.');
     editMedicine(mine.id);
@@ -1569,7 +1601,8 @@ window.autoFillFromBarcode = function (code) {
   const d = window.findCatalogByBarcode(code);
   if (d) {
     $('medicineName').value = d.name || '';
-    $('medicineBarcode').value = d.barcode || code;
+    $('medicineBarcode').value = code;
+    $('medicineBarcodes').value = getBarcodes(d).filter(b => b !== code).join(', ');
     $('medicineActiveIngredient').value = d.activeIngredient || '';
     $('medicineStrength').value = d.strength || '';
     $('medicineDosageForm').value = d.dosageForm || '';
@@ -1600,8 +1633,9 @@ window.saveDrugToSharedCatalog = async function (drug) {
   const key = normalizeDrugText([name, drug.strength, drug.dosageForm, drug.pack].filter(Boolean).join('_')).replace(/[^a-z0-9_\u0600-\u06FF-]/g, '_').slice(0, 180);
   const id = key || ('drug_' + Date.now());
   const existing = sharedDrugCatalog.find(d => d.id === id);
+  const allCodes = getBarcodes({ barcode: existing?.barcode, barcodes: getBarcodes(existing).concat(getBarcodes(drug)) });
   const record = {
-    id, name, barcode: String(drug.barcode || '').trim(),
+    id, name, barcode: allCodes[0] || '', barcodes: allCodes,
     activeIngredient: String(drug.activeIngredient || '').trim(),
     strength: String(drug.strength || '').trim(),
     dosageForm: String(drug.dosageForm || '').trim(),
