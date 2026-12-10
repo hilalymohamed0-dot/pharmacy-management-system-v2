@@ -294,15 +294,6 @@
         </div>
       </div>
       <div class="notice">احفظ النسخة الاحتياطية بشكل دوري. لا تعتمد على بقاء البيانات في المتصفح وحده، فقد تُحذف عند مسح بيانات المتصفح أو تغيير الهاتف.</div>
-      <div class="form-card" style="margin-top:14px">
-        <h3 style="margin-top:0">💊 استيراد قاعدة الأدوية المشتركة</h3>
-        <p class="muted">استورد ملف JSON يحتوي على بيانات الأدوية الأساسية إلى قاعدة Firebase المشتركة. لن تُرفع أسعار الشراء أو البيع أو الكمية أو الصلاحية.</p>
-        <input id="drugCatalogFile" type="file" accept=".json,application/json">
-        <div class="backup-row">
-          <button class="btn" type="button" onclick="importDrugCatalogFile()">استيراد الأدوية إلى Firebase</button>
-        </div>
-        <div id="drugCatalogImportStatus" class="catalog-status" aria-live="polite">اختر ملف JSON ثم اضغط استيراد. الأدوية الموجودة مسبقاً سيتم تخطيها.</div>
-      </div>
     </section>
   </main>
 
@@ -354,7 +345,8 @@
             </select>
           </div>
           <div class="field"><label for="medicineManufacturer">الشركة المصنّعة</label><input id="medicineManufacturer" maxlength="120" placeholder="اسم الشركة"></div>
-          <div class="field"><label for="medicineBarcode">الباركود</label><input id="medicineBarcode" maxlength="80" placeholder="أدخل أو امسح الباركود"></div>
+          <div class="field"><label for="medicinePack">العبوة</label><input id="medicinePack" maxlength="120" placeholder="مثال: FOR /20/TAB."></div>
+          <div class="field"><label for="medicineBarcode">الباركود</label><input id="medicineBarcode" maxlength="80" placeholder="أدخل أو امسح الباركود" inputmode="numeric" onchange="autoFillFromBarcode(this.value)" onkeydown="if(event.key==='Enter'){event.preventDefault();autoFillFromBarcode(this.value);}"></div>
           <div class="field" style="display:flex;align-items:end"><button type="button" class="btn secondary" style="width:100%" onclick="startScanner()">📷 مسح بالكاميرا</button></div>
           <div class="field"><label for="medicineCategory">التصنيف</label><input id="medicineCategory" maxlength="60" placeholder="مسكنات، مضادات..."></div>
           <div class="field"><label for="medicineSupplier">الشركة / المورد</label><input id="medicineSupplier" maxlength="100" placeholder="اسم الشركة أو المورد"></div>
@@ -594,6 +586,7 @@
       document.getElementById('medicineStrength').value = item.strength || '';
       document.getElementById('medicineDosageForm').value = item.dosageForm || '';
       document.getElementById('medicineManufacturer').value = item.manufacturer || '';
+      document.getElementById('medicinePack').value = item.pack || '';
       document.getElementById('medicineBarcode').value = item.barcode || '';
       document.getElementById('catalogResults').style.display = 'none';
       document.getElementById('publishToCatalog').checked = false;
@@ -634,6 +627,7 @@
         strength: document.getElementById('medicineStrength').value.trim(),
         dosageForm: document.getElementById('medicineDosageForm').value.trim(),
         manufacturer: document.getElementById('medicineManufacturer').value.trim(),
+        pack: document.getElementById('medicinePack').value.trim(),
         category: document.getElementById('medicineCategory').value.trim(),
         supplier: document.getElementById('medicineSupplier').value.trim(),
         purchasePrice, salePrice, quantity, minQuantity,
@@ -652,7 +646,7 @@
           const result = await window.saveDrugToSharedCatalog({
             name: item.name, barcode: item.barcode, activeIngredient: item.activeIngredient,
             strength: item.strength, dosageForm: item.dosageForm,
-            manufacturer: item.manufacturer, category: item.category
+            manufacturer: item.manufacturer, pack: item.pack, category: item.category
           });
           if (!result.ok) showToast('حُفظ الدواء في المخزون، لكن تعذرت إضافته للقاعدة المشتركة: ' + result.message);
           else showToast(old ? 'تم تحديث الدواء وحفظ بياناته الأساسية في القاعدة المشتركة.' : 'تمت إضافة الدواء للمخزون والقاعدة المشتركة.');
@@ -849,7 +843,11 @@
       if (fromTyping && found.length === 1) { addToCart(found[0].id, true); return; }
       const input = document.getElementById('sellSearch');
       input.value = code; renderSellResults();
-      if (!found.length) showToast('هذا الباركود غير مسجل في المخزون.');
+      if (!found.length) {
+        const d = window.findCatalogByBarcode && window.findCatalogByBarcode(code);
+        if (d) { showToast('«' + d.name + '» معروف بالقاعدة لكنه غير موجود بمخزونك. سجّله أولاً.'); openAddForm(); document.getElementById('medicineBarcode').value = code; autoFillFromBarcode(code); }
+        else showToast('هذا الباركود غير مسجل في المخزون.');
+      }
     }
 
     function addToCart(id, clear) {
@@ -1398,7 +1396,7 @@
               const raw = codes[0].rawValue;
               stopScanner();
               if (scanTarget === 'sell') handleBarcode(raw, false);
-              else { window.lookupSharedDrugByBarcode(raw); }
+              else { document.getElementById('medicineBarcode').value = raw; autoFillFromBarcode(raw); }
               return;
             }
           } catch (e) {}
@@ -1465,15 +1463,6 @@ function normalizeDrugText(value) {
     .replace(/[أإآ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه').trim();
 }
 
-function sharedDrugId(name, strength, dosageForm) {
-  const raw = [name, strength, dosageForm].filter(Boolean).join('_');
-  return normalizeDrugText(raw)
-    .replace(/[^a-z0-9_\u0600-\u06FF-]/g, '_')
-    .replace(/_+/g, '_')
-    .replace(/^_+|_+$/g, '')
-    .slice(0, 180) || ('drug_' + Date.now());
-}
-
 function searchSharedCatalog(term) {
   const q = normalizeDrugText(term);
   if (!q) return [];
@@ -1483,16 +1472,51 @@ function searchSharedCatalog(term) {
   }).slice(0, 12);
 }
 
+// ===== القائمة الثابتة (وزارة الصحة) من catalog.json =====
+let staticCatalog = [], staticReady = false;
+async function loadStaticCatalog() {
+  try {
+    const r = await fetch('catalog.json');
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const arr = await r.json();
+    staticCatalog = arr.map(d => Object.assign({}, d, { _h: normalizeDrugText([d.name, d.activeIngredient, d.manufacturer].join(' ')) }));
+    staticReady = staticCatalog.length > 0;
+  } catch (e) { staticReady = false; }
+  const input = $('medicineName');
+  if (input && input.value.trim().length >= 2 && $('medicineModal')?.classList.contains('show')) window.searchSharedDrugCatalog();
+}
+loadStaticCatalog();
+
+function searchStatic(term) {
+  const toks = normalizeDrugText(term).split(/\s+/).filter(Boolean);
+  if (!toks.length) return [];
+  const first = toks[0], out = [];
+  for (const d of staticCatalog) {
+    if (toks.every(t => d._h.includes(t))) { out.push(d); if (out.length >= 300) break; }
+  }
+  out.sort((x, y) => {
+    const sx = normalizeDrugText(x.name).startsWith(first) ? 0 : 1;
+    const sy = normalizeDrugText(y.name).startsWith(first) ? 0 : 1;
+    return sx - sy || String(x.name).length - String(y.name).length;
+  });
+  return out;
+}
+
+const drugKey = d => [d.name, d.strength, d.dosageForm, d.pack].map(x => normalizeDrugText(x)).join('|');
+
 window.searchSharedDrugCatalog = function () {
   const input = $('medicineName'), box = $('catalogResults'), status = $('catalogStatus');
   if (!input || !box || !status) return;
   const q = input.value.trim();
-  if (q.length < 2) { box.style.display = 'none'; status.textContent = catalogReady ? 'اكتب حرفين على الأقل للبحث في قاعدة الأدوية المشتركة.' : 'بانتظار الاتصال بقاعدة الأدوية على Firebase…'; return; }
-  if (!catalogReady) { box.style.display = 'none'; status.textContent = 'قاعدة الأدوية غير جاهزة بعد. تحقق من الاتصال وتسجيل الدخول.'; return; }
-  const matches = searchSharedCatalog(q);
-  box.innerHTML = matches.length ? matches.map((d, i) =>
-    `<button type="button" class="catalog-result" onclick="selectSharedDrug(${i})"><b>${escapeCatalogText(d.name || '')}</b><div class="muted">${escapeCatalogText([d.activeIngredient, d.strength, d.dosageForm, d.manufacturer].filter(Boolean).join(' · '))}</div></button>`
-  ).join('') : '';
+  if (q.length < 2) { box.style.display = 'none'; status.textContent = 'اكتب حرفين على الأقل للبحث في قائمة الأدوية.'; return; }
+  if (!catalogReady && !staticReady) { box.style.display = 'none'; status.textContent = 'قائمة الأدوية غير جاهزة بعد. تحقق من الاتصال.'; return; }
+  const mine = catalogReady ? searchSharedCatalog(q).map(d => Object.assign({}, d, { _src: 'mine' })) : [];
+  const seen = new Set(mine.map(drugKey));
+  const stat = staticReady ? searchStatic(q).filter(d => !seen.has(drugKey(d))) : [];
+  const matches = mine.concat(stat).slice(0, 20);
+  box.innerHTML = matches.map((d, i) =>
+    `<button type="button" class="catalog-result" onclick="selectSharedDrug(${i})"><b>${escapeCatalogText(d.name || '')}</b><div class="muted">${escapeCatalogText([d.activeIngredient, d.strength, d.dosageForm, d.manufacturer].filter(Boolean).join(' · '))}</div>${d.pack ? `<div class="muted">${escapeCatalogText(d.pack)}</div>` : ''}</button>`
+  ).join('');
   window._catalogSearchResults = matches;
   box.style.display = matches.length ? 'block' : 'none';
   status.textContent = matches.length ? `عُثر على ${matches.length} نتيجة. اختر الدواء لتعبئة بياناته.` : 'لا توجد نتيجة مطابقة. يمكنك إدخال الدواء يدوياً ثم إضافته إلى القاعدة المشتركة.';
@@ -1502,80 +1526,70 @@ function escapeCatalogText(value) {
   return String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 }
 
-// البحث التلقائي عن الدواء عند مسح الباركود أو إدخاله.
-window.lookupSharedDrugByBarcode = async function (rawBarcode) {
-  const barcode = String(rawBarcode || '').trim();
-  if (!barcode) return;
-  const barcodeInput = $('medicineBarcode');
-  const status = $('catalogStatus');
-  if (barcodeInput) barcodeInput.value = barcode;
-  if (!catalogReady) {
-    if (status) status.textContent = 'تم التقاط الباركود، لكن قاعدة الأدوية لم تكتمل مزامنتها بعد.';
-    showToast('تم التقاط الباركود؛ انتظر اكتمال المزامنة ثم أعد المسح.');
-    return;
-  }
-
-  // ربط موثّق من العبوة التي أرسلها المستخدم: يونادول إكسترا.
-  // بعد أول تعرف، يُحفظ الرقم في سجل الدواء المشترك ليعمل على بقية الأجهزة.
-  const verifiedBarcodeAliases = {
-    '6212235081851': 'يونادول إكسترا'
-  };
-  let match = sharedDrugCatalog.find(d => String(d.barcode || '').replace(/\s/g, '') === barcode);
-  const knownName = verifiedBarcodeAliases[barcode];
-  if (!match && knownName) {
-    const wanted = normalizeDrugText(knownName);
-    match = sharedDrugCatalog.find(d => normalizeDrugText(d.name || '') === wanted);
-    if (match) {
-      try {
-        await setDoc(doc(db, 'drug_catalog', match.id), {
-          barcode,
-          updatedAt: new Date().toISOString()
-        }, { merge: true });
-        match = { ...match, barcode };
-        sharedDrugCatalog = sharedDrugCatalog.map(d => d.id === match.id ? match : d);
-      } catch (e) {
-        if (status) status.textContent = 'تم العثور على الدواء، لكن تعذر حفظ ربط الباركود في القاعدة المشتركة: ' + (e.code || 'خطأ صلاحيات/اتصال');
-        showToast('تعرفنا على الدواء، لكن لم نستطع حفظ الباركود.');
-        return;
-      }
-    }
-  }
-  if (!match) {
-    if (status) status.textContent = 'هذا الباركود غير موجود في قاعدة الأدوية المشتركة حتى الآن.';
-    showToast('لم نعثر على هذا الباركود في قاعدة الأدوية.');
-    return;
-  }
-  $('medicineName').value = match.name || '';
-  $('medicineActiveIngredient').value = match.activeIngredient || '';
-  $('medicineStrength').value = match.strength || '';
-  $('medicineDosageForm').value = match.dosageForm || '';
-  $('medicineManufacturer').value = match.manufacturer || '';
-  $('medicineCategory').value = match.category || '';
-  $('catalogResults').style.display = 'none';
-  $('publishToCatalog').checked = false;
-  if (status) status.textContent = 'تم التعرف على الدواء من الباركود: ' + (match.name || '');
-  showToast('تم التعرف على الدواء: ' + (match.name || ''));
-};
-
-// يدعم أيضاً قارئ الباركود الذي يكتب الرقم داخل الحقل.
-$('medicineBarcode')?.addEventListener('change', event => {
-  const value = event.target.value.trim();
-  if (value) window.lookupSharedDrugByBarcode(value);
-});
-
 window.selectSharedDrug = function (index) {
   const d = (window._catalogSearchResults || [])[index];
   if (!d) return;
+  const scanned = $('medicineBarcode').value.trim();
   $('medicineName').value = d.name || '';
-  $('medicineBarcode').value = d.barcode || '';
+  $('medicineBarcode').value = d.barcode || scanned;
   $('medicineActiveIngredient').value = d.activeIngredient || '';
   $('medicineStrength').value = d.strength || '';
   $('medicineDosageForm').value = d.dosageForm || '';
   $('medicineManufacturer').value = d.manufacturer || '';
+  $('medicinePack').value = d.pack || '';
   $('medicineCategory').value = d.category || '';
   $('catalogResults').style.display = 'none';
-  $('catalogStatus').textContent = 'تم اختيار الدواء من القاعدة المشتركة. أدخل أسعار الصيدلية والكمية والصلاحية.';
-  $('publishToCatalog').checked = false;
+  const learn = !!$('medicineBarcode').value && !d.barcode;
+  $('publishToCatalog').checked = learn;
+  $('catalogStatus').textContent = learn
+    ? '✅ تم اختيار الدواء. بعد الحفظ سيُربط الباركود به ويتعرف عليه التطبيق تلقائياً في كل مسح لاحق.'
+    : 'تم اختيار الدواء. أدخل أسعار الصيدلية والكمية والصلاحية.';
+  setTimeout(() => $('purchasePrice').focus(), 100);
+};
+
+window.findCatalogByBarcode = function (code) {
+  const c = String(code || '').trim();
+  if (!c) return null;
+  return sharedDrugCatalog.find(d => String(d.barcode || '').trim() === c) || null;
+};
+
+window.autoFillFromBarcode = function (code) {
+  code = String(code || '').trim();
+  if (code.length < 4) return;
+  const status = $('catalogStatus');
+  const currentId = $('medicineId').value;
+  // 1) already in my inventory?
+  const mine = (typeof medicines !== 'undefined') ? medicines.find(m => m.barcode === code && m.id !== currentId) : null;
+  if (mine) {
+    showToast('«' + mine.name + '» موجود بمخزونك. فتحته للتعديل.');
+    editMedicine(mine.id);
+    return;
+  }
+  // 2) in the shared catalog?
+  const d = window.findCatalogByBarcode(code);
+  if (d) {
+    $('medicineName').value = d.name || '';
+    $('medicineBarcode').value = d.barcode || code;
+    $('medicineActiveIngredient').value = d.activeIngredient || '';
+    $('medicineStrength').value = d.strength || '';
+    $('medicineDosageForm').value = d.dosageForm || '';
+    $('medicineManufacturer').value = d.manufacturer || '';
+    $('medicinePack').value = d.pack || '';
+    $('medicineCategory').value = d.category || '';
+    $('catalogResults').style.display = 'none';
+    $('publishToCatalog').checked = false;
+    status.textContent = '✅ تم التعرف على الدواء من الباركود. أدخل السعر والكمية والصلاحية فقط.';
+    showToast('تم التعرف على: ' + (d.name || ''));
+    setTimeout(() => $('purchasePrice').focus(), 100);
+    return;
+  }
+  // 3) unknown
+  status.textContent = (catalogReady || staticReady)
+    ? '🆕 باركود جديد. اكتب اسم الدواء بالأعلى (بالإنكليزي) واختره من القائمة مرة واحدة، وبعدها يتعرف عليه التطبيق تلقائياً.'
+    : 'قائمة الأدوية غير جاهزة بعد. تحقق من الاتصال وتسجيل الدخول.';
+  $('publishToCatalog').checked = true;
+  showToast('باركود جديد. اختر الدواء من القائمة.');
+  setTimeout(() => $('medicineName').focus(), 100);
 };
 
 window.saveDrugToSharedCatalog = async function (drug) {
@@ -1583,7 +1597,8 @@ window.saveDrugToSharedCatalog = async function (drug) {
   if (!catalogReady) return {ok:false, message:'قاعدة الأدوية لم تكتمل مزامنتها'};
   const name = String(drug.name || '').trim();
   if (!name) return {ok:false, message:'اسم الدواء فارغ'};
-  const id = sharedDrugId(name, String(drug.strength || '').trim(), String(drug.dosageForm || '').trim());
+  const key = normalizeDrugText([name, drug.strength, drug.dosageForm, drug.pack].filter(Boolean).join('_')).replace(/[^a-z0-9_\u0600-\u06FF-]/g, '_').slice(0, 180);
+  const id = key || ('drug_' + Date.now());
   const existing = sharedDrugCatalog.find(d => d.id === id);
   const record = {
     id, name, barcode: String(drug.barcode || '').trim(),
@@ -1591,6 +1606,7 @@ window.saveDrugToSharedCatalog = async function (drug) {
     strength: String(drug.strength || '').trim(),
     dosageForm: String(drug.dosageForm || '').trim(),
     manufacturer: String(drug.manufacturer || '').trim(),
+    pack: String(drug.pack || '').trim(),
     category: String(drug.category || '').trim(),
     updatedAt: new Date().toISOString(),
     createdAt: existing?.createdAt || new Date().toISOString()
@@ -1602,80 +1618,6 @@ window.saveDrugToSharedCatalog = async function (drug) {
     return {ok:false, message:e.code || e.message || 'خطأ غير معروف'};
   }
 };
-
-// استيراد جماعي لكتالوج الأدوية من ملف JSON مع منع التكرار وعدم استيراد بيانات المخزون.
-window.importDrugCatalogFile = async function () {
-  const input = $('drugCatalogFile');
-  const status = $('drugCatalogImportStatus');
-  const file = input?.files?.[0];
-  if (!file) { status.textContent = 'اختر ملف JSON أولاً.'; return; }
-  if (!auth.currentUser) { status.textContent = 'يجب تسجيل الدخول أولاً.'; return; }
-  if (!catalogReady) { status.textContent = 'قاعدة الأدوية لم تكتمل مزامنتها بعد. انتظر قليلاً ثم أعد المحاولة.'; return; }
-
-  status.textContent = 'جاري قراءة الملف والتحقق من بياناته…';
-  try {
-    const parsed = JSON.parse(await file.text());
-    const rows = Array.isArray(parsed) ? parsed : (Array.isArray(parsed?.drugs) ? parsed.drugs : null);
-    if (!rows) throw new Error('يجب أن يحتوي الملف على قائمة أدوية بصيغة JSON.');
-
-    const existingIds = new Set(sharedDrugCatalog.map(d => String(d.id)));
-    const newRows = new Map();
-    let invalid = 0, duplicates = 0;
-
-    for (const row of rows) {
-      if (!row || typeof row !== 'object' || Array.isArray(row) || !String(row.name || '').trim()) {
-        invalid++; continue;
-      }
-      const name = String(row.name).trim();
-      const strength = String(row.strength || '').trim();
-      const dosageForm = String(row.dosageForm || '').trim();
-      const id = sharedDrugId(name, strength, dosageForm);
-      if (existingIds.has(id) || newRows.has(id)) { duplicates++; continue; }
-
-      // نرفع بيانات الدواء الأساسية فقط، دون أي بيانات مخزون أو أسعار.
-      const record = {
-        id, name,
-        barcode: String(row.barcode || '').trim(),
-        activeIngredient: String(row.activeIngredient || '').trim(),
-        strength, dosageForm,
-        manufacturer: String(row.manufacturer || '').trim(),
-        category: String(row.category || '').trim(),
-        source: String(row.source || '').trim(),
-        sourceUrl: String(row.sourceUrl || '').trim(),
-        recordStatus: String(row.recordStatus || 'imported_needs_verification').trim(),
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString()
-      };
-      newRows.set(id, record);
-    }
-
-    if (!newRows.size) {
-      status.textContent = `لم تتم إضافة أدوية جديدة. المكرر: ${duplicates}، غير الصالح: ${invalid}.`;
-      return;
-    }
-
-    const entries = [...newRows.entries()];
-    let added = 0;
-    for (let i = 0; i < entries.length; i += 400) {
-      const batch = writeBatch(db);
-      const part = entries.slice(i, i + 400);
-      for (const [id, record] of part) {
-        if (!id || id.includes('/')) throw new Error('معرّف دواء غير صالح: ' + id);
-        batch.set(doc(db, 'drug_catalog', id), record);
-      }
-      await batch.commit();
-      added += part.length;
-    }
-    status.textContent = `اكتمل الاستيراد: أُضيف ${added} دواء، تم تخطي ${duplicates} مكرر، واستبعاد ${invalid} سجل غير صالح.`;
-    showToast(`تم استيراد ${added} دواء إلى القاعدة المشتركة.`);
-    input.value = '';
-  } catch (error) {
-    const detail = [error.code, error.message].filter(Boolean).join(' — ');
-    status.textContent = 'تعذر الاستيراد: ' + (detail || 'خطأ غير معروف. تحقق من الملف والاتصال والصلاحيات.');
-    console.error('Drug catalog import failed:', error);
-  }
-};
-
 
 const canon = o => JSON.stringify(o, (k, v) => v && typeof v === 'object' && !Array.isArray(v)
   ? Object.keys(v).sort().reduce((a, x) => (a[x] = v[x], a), {}) : v);
