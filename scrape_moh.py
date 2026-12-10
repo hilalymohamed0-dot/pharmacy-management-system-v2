@@ -3,7 +3,8 @@
 import json, sys, time, urllib.request, urllib.error
 from html.parser import HTMLParser
 
-BASE = "https://moh.gov.sy/%D8%A7%D9%84%D8%A3%D8%AF%D9%88%D9%8A%D8%A9?page={}"
+ROOT = "https://moh.gov.sy/%D8%A7%D9%84%D8%A3%D8%AF%D9%88%D9%8A%D8%A9"
+BASE = ROOT + "?page={}"
 HEADERS = {
     "User-Agent": "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 Chrome/124.0 Mobile Safari/537.36",
     "Accept-Language": "ar,en;q=0.8",
@@ -29,9 +30,10 @@ class Rows(HTMLParser):
         if self._in_td: self._cell.append(data)
 
 def fetch(page):
+    url = ROOT if page == 1 else BASE.format(page)
     for attempt in range(4):
         try:
-            req = urllib.request.Request(BASE.format(page), headers=HEADERS)
+            req = urllib.request.Request(url, headers=HEADERS)
             with urllib.request.urlopen(req, timeout=40) as r:
                 return r.read().decode("utf-8", "replace")
         except urllib.error.HTTPError as e:
@@ -52,7 +54,11 @@ for page in range(1, MAX_PAGES + 1):
     if html is None:
         print("تعذر جلب الصفحة", page); break
     rows = parse(html)
-    if not rows: print("لا صفوف في الصفحة", page, "- انتهى"); break
+    if not rows:
+        print("لا صفوف في الصفحة", page, "- انتهى")
+        print("عدد <tr> في الصفحة:", html.count("<tr"), "| طول الصفحة:", len(html))
+        print(html[:500].replace("\n", " "))
+        break
     new = 0
     for name, factory, comp, strength, pack, form in rows:
         key = (name, factory, comp, strength, pack, form)
