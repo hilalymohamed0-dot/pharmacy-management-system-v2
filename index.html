@@ -752,13 +752,14 @@
             <div class="medicine-buttons">
               <button class="btn secondary small" onclick="openReceive('${safeText(m.id)}')">📥 استلام</button>
               <button class="btn secondary small" onclick="editMedicine('${safeText(m.id)}')">تعديل</button>
-              <button class="btn danger small" onclick="deleteMedicine('${safeText(m.id)}')">حذف</button>
+              ${currentRole !== 'employee' ? `<button class="btn danger small" onclick="deleteMedicine('${safeText(m.id)}')">حذف</button>` : ''}
             </div>
           </article>`;
       }).join('');
     }
 
     function deleteMedicine(id) {
+      if (currentRole === 'employee') { showToast('صلاحية حذف الأدوية متاحة للمالك والمدير فقط.'); return; }
       const item = medicines.find(m => m.id === id);
       if (!item) return;
       if (!confirm('هل أنت متأكد من حذف الدواء: ' + item.name + '؟')) return;
@@ -920,7 +921,7 @@
         const t = new Date(x.date).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
         return `<div class="sale-row"><b>${t}</b> · <b>${money(x.total)}</b>${Number(x.discountAmount || 0) > 0 ? `<div class="muted">قبل الخصم: ${money(x.subtotal ?? x.total + x.discountAmount)} · الخصم: ${money(x.discountAmount)}</div>` : ''}<br>${x.items.map(i => safeText(i.name) + ' × ' + number(i.qty)).join('، ')}
           <br><button class="btn secondary small" style="margin-top:6px" onclick="printSaleReceipt('${safeText(x.id)}')">🧾 طباعة / حفظ الوصل PDF</button>
-          <button class="btn danger small" style="margin-top:6px" onclick="cancelSale('${safeText(x.id)}')">إلغاء البيع وإرجاع الكمية</button></div>`;
+          ${currentRole !== 'employee' ? `<button class="btn danger small" style="margin-top:6px" onclick="cancelSale('${safeText(x.id)}')">إلغاء البيع وإرجاع الكمية</button>` : ''}</div>`;
       }).join('') : '<div class="muted">لا توجد مبيعات اليوم بعد.</div>';
     }
 
@@ -1114,6 +1115,7 @@
     }
 
     function cancelSale(id) {
+      if (currentRole === 'employee') { showToast('صلاحية إلغاء المبيعات متاحة للمالك والمدير فقط.'); return; }
       const sale = sales.find(x => x.id === id);
       if (!sale || !confirm('إلغاء هذا البيع وإرجاع الكميات للمخزون؟ سيتم أيضاً حذف رصيد هذه الفاتورة وسجل دفعاتها.')) return;
       const oldMeds = medicines.map(m => ({ ...m }));
