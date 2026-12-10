@@ -427,14 +427,16 @@
   <div class="toast" id="toast"></div>
 
   <script>
-    const STORAGE_KEY = 'pharmacy_inventory_v1';
-    const SALES_KEY = 'pharmacy_sales_v1';
+    let STORAGE_KEY = 'pharmacy_inventory_v1';
+    let SALES_KEY = 'pharmacy_sales_v1';
     let medicines = loadMedicines();
-    const RECEIPTS_KEY = 'pharmacy_receipts_v1';
-    const SUPPLIER_PAYMENTS_KEY = 'pharmacy_supplier_payments_v1';
+    let RECEIPTS_KEY = 'pharmacy_receipts_v1';
+    let SUPPLIER_PAYMENTS_KEY = 'pharmacy_supplier_payments_v1';
     let supplierPayments = loadSupplierPayments();
     let sales = loadSales();
     let receipts = loadReceipts();
+    // Snapshot of the old single-pharmacy local data; imported once into the first assigned pharmacy.
+    const LEGACY_LOCAL_DATA = { medicines: medicines.slice(), sales: sales.slice(), receipts: receipts.slice(), supplierPayments: supplierPayments.slice() };
     let reportTab = 'sales';
     let salesPeriod = 'today';
     let cart = [];
@@ -1446,7 +1448,7 @@
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
 import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
-import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, collection, doc, onSnapshot, writeBatch, setDoc } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, collection, doc, getDoc, onSnapshot, writeBatch, setDoc } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 
 const app = initializeApp({
   apiKey: "AIzaSyBJlsPvnICfR7Dh9UnnRGsoP6boCdpJp20",
@@ -1459,7 +1461,10 @@ const app = initializeApp({
 const auth = getAuth(app);
 const db = initializeFirestore(app, { localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }) });
 
-// الأنواع الأربعة: كل عنصر يُحفظ كمستند مستقل داخل مجموعة باسم النوع
+// بيانات كل صيدلية تُحفظ داخل مسار مستقل في Firestore.
+let activePharmacyId = null;
+let activePharmacyName = '';
+let currentRole = '';
 const K = {
   medicines:        { key: STORAGE_KEY,           get: () => medicines,        set: v => { medicines = v; } },
   sales:            { key: SALES_KEY,             get: () => sales,            set: v => { sales = v; } },
@@ -1472,6 +1477,50 @@ let unsubs = [], gateTimer = null, catalogUnsub = null;
 let sharedDrugCatalog = [];
 let catalogReady = false;
 const $ = id => document.getElementById(id);
+
+function tenantCollection(kind) {
+  if (!activePharmacyId) throw new Error('لم يتم تحديد الصيدلية');
+  return collection(db, 'pharmacies', activePharmacyId, kind);
+}
+function tenantDoc(kind, id) {
+  if (!activePharmacyId) throw new Error('لم يتم تحديد الصيدلية');
+  return doc(db, 'pharmacies', activePharmacyId, kind, String(id));
+}
+function activateTenantStorage(pharmacyId) {
+  const oldKeys = { medicines: 'pharmacy_inventory_v1', sales: 'pharmacy_sales_v1', receipts: 'pharmacy_receipts_v1', supplierPayments: 'pharmacy_supplier_payments_v1' };
+  const newKeys = {
+    medicines: 'ebla_' + pharmacyId + '_medicines_v1',
+    sales: 'ebla_' + pharmacyId + '_sales_v1',
+    receipts: 'ebla_' + pharmacyId + '_receipts_v1',
+    supplierPayments: 'ebla_' + pharmacyId + '_supplierPayments_v1'
+  };
+  const values = { medicines, sales, receipts, supplierPayments };
+  const legacyAlreadyImported = localStorage.getItem('ebla_legacy_imported_v1') === '1';
+  for (const kind of kinds) {
+    const stored = localStorage.getItem(newKeys[kind]);
+    if (stored !== null) {
+      try { values[kind] = JSON.parse(stored); } catch (e) { values[kind] = []; }
+    } else if (!legacyAlreadyImported && Array.isArray(LEGACY_LOCAL_DATA[kind])) {
+      values[kind] = LEGACY_LOCAL_DATA[kind].slice();
+      try { localStorage.setItem(newKeys[kind], JSON.stringify(values[kind])); } catch (e) {}
+    } else values[kind] = [];
+  }
+  if (!legacyAlreadyImported) localStorage.setItem('ebla_legacy_imported_v1', '1');
+  STORAGE_KEY = newKeys.medicines; SALES_KEY = newKeys.sales;
+  RECEIPTS_KEY = newKeys.receipts; SUPPLIER_PAYMENTS_KEY = newKeys.supplierPayments;
+  for (const kind of kinds) {
+    K[kind].key = newKeys[kind];
+    K[kind].set(Array.isArray(values[kind]) ? values[kind] : []);
+  }
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(medicines));
+    localStorage.setItem(SALES_KEY, JSON.stringify(sales));
+    localStorage.setItem(RECEIPTS_KEY, JSON.stringify(receipts));
+    localStorage.setItem(SUPPLIER_PAYMENTS_KEY, JSON.stringify(supplierPayments));
+  } catch (e) {}
+  for (const kind of kinds) { ready[kind] = false; cloud[kind] = {}; }
+  rerender();
+}
 
 function normalizeDrugText(value) {
   return String(value || '').toLowerCase().replace(/[ًٌٍَُِّْـ]/g, '')
@@ -1627,6 +1676,7 @@ window.autoFillFromBarcode = function (code) {
 
 window.saveDrugToSharedCatalog = async function (drug) {
   if (!auth.currentUser) return {ok:false, message:'يجب تسجيل الدخول أولاً'};
+  if (currentRole !== 'owner') return {ok:false, message:'إضافة دواء إلى القاعدة المشتركة متاحة للمالك فقط'};
   if (!catalogReady) return {ok:false, message:'قاعدة الأدوية لم تكتمل مزامنتها'};
   const name = String(drug.name || '').trim();
   if (!name) return {ok:false, message:'اسم الدواء فارغ'};
@@ -1657,18 +1707,19 @@ const canon = o => JSON.stringify(o, (k, v) => v && typeof v === 'object' && !Ar
   ? Object.keys(v).sort().reduce((a, x) => (a[x] = v[x], a), {}) : v);
 const toMap = arr => { const m = {}; (arr || []).forEach(x => { if (x && x.id != null) m[String(x.id)] = canon(x); }); return m; };
 const same = (a, b) => { const ka = Object.keys(a), kb = Object.keys(b); return ka.length === kb.length && ka.every(k => a[k] === b[k]); };
-const migrated = kind => localStorage.getItem('cloud_migrated_' + kind) === '1';
+const migrated = kind => localStorage.getItem('ebla_cloud_migrated_' + activePharmacyId + '_' + kind) === '1';
 
 function writeOps(kind, ops) {
+  if (!activePharmacyId || !ops.length) return;
   for (let i = 0; i < ops.length; i += 400) {
     const b = writeBatch(db);
-    ops.slice(i, i + 400).forEach(([t, id, data]) => t === 'set' ? b.set(doc(db, kind, id), data) : b.delete(doc(db, kind, id)));
+    ops.slice(i, i + 400).forEach(([t, id, data]) => t === 'set' ? b.set(tenantDoc(kind, id), data) : b.delete(tenantDoc(kind, id)));
     b.commit().catch(e => showToast('تعذر الرفع للسحابة: ' + (e.code || e.message)));
   }
 }
 
 function push(kind) {
-  if (!ready[kind]) return;
+  if (!activePharmacyId || !ready[kind]) return;
   const next = toMap(K[kind].get()), prev = cloud[kind] || {}, ops = [];
   for (const id in next) if (prev[id] !== next[id]) ops.push(['set', id, JSON.parse(next[id])]);
   for (const id in prev) if (!(id in next)) ops.push(['del', id]);
@@ -1676,7 +1727,7 @@ function push(kind) {
   if (ops.length) writeOps(kind, ops);
 }
 
-// نلف دوال الحفظ الموجودة: تحفظ محلياً كما كانت ثم ترفع التغييرات
+// نحافظ على الحفظ المحلي، لكن بمفتاح منفصل لكل صيدلية، ثم نزامن مسارها السحابي.
 const wrap = (fn, kind) => { const orig = window[fn]; window[fn] = function () { const ok = orig.apply(this, arguments); if (ok) push(kind); return ok; }; };
 wrap('saveMedicines', 'medicines'); wrap('saveSales', 'sales'); wrap('saveReceipts', 'receipts'); wrap('saveSupplierPayments', 'supplierPayments');
 
@@ -1684,14 +1735,14 @@ function rerender() { try { renderDashboard(); renderInventory(); renderSell(); 
 
 function onSnap(kind, snap) {
   const docs = snap.docs.map(d => { const x = d.data(); if (x.id == null) x.id = d.id; return x; });
-  if (snap.metadata.fromCache && !docs.length && !migrated(kind)) return; // ننتظر رد السحابة
+  if (snap.metadata.fromCache && !docs.length && !migrated(kind)) return;
   const cm = toMap(docs);
   const local = K[kind].get();
-  if (!migrated(kind)) { // أول مرة: نرفع بيانات هذا الجهاز الموجودة محلياً فقط
+  if (!migrated(kind)) {
     const only = (local || []).filter(x => x && x.id != null && !(String(x.id) in cm));
     if (only.length) writeOps(kind, only.map(x => ['set', String(x.id), JSON.parse(canon(x))]));
     only.forEach(x => { cm[String(x.id)] = canon(x); docs.push(x); });
-    localStorage.setItem('cloud_migrated_' + kind, '1');
+    localStorage.setItem('ebla_cloud_migrated_' + activePharmacyId + '_' + kind, '1');
   }
   cloud[kind] = cm; ready[kind] = true;
   if (!same(cm, toMap(local))) {
@@ -1709,25 +1760,50 @@ function onSnap(kind, snap) {
 }
 
 function checkGate() {
-  if (kinds.every(k => ready[k])) { clearTimeout(gateTimer); $('authGate').style.display = 'none'; }
+  if (kinds.every(k => ready[k])) {
+    clearTimeout(gateTimer);
+    $('gateMsg').textContent = 'الصيدلية: ' + activePharmacyName + ' · الصلاحية: ' + currentRole;
+    $('authGate').style.display = 'none';
+  }
 }
 
 function startSync() {
   $('gateForm').style.display = 'none';
-  $('gateMsg').textContent = 'جاري مزامنة البيانات…';
+  $('gateMsg').textContent = 'جاري مزامنة بيانات ' + activePharmacyName + '…';
   gateTimer = setTimeout(() => { $('gateMsg').textContent = 'المزامنة بطيئة، تأكد من الإنترنت وانتظر قليلاً…'; }, 8000);
-  kinds.forEach(kind => unsubs.push(onSnapshot(collection(db, kind), s => onSnap(kind, s),
-    e => { $('gateMsg').textContent = e.code === 'permission-denied' ? 'ليس لديك صلاحية. تأكد من القواعد (Rules).' : 'خطأ: ' + e.code; })));
+  kinds.forEach(kind => unsubs.push(onSnapshot(tenantCollection(kind), s => onSnap(kind, s),
+    e => { $('gateMsg').textContent = e.code === 'permission-denied' ? 'ليس لديك صلاحية لهذه الصيدلية. تحقق من Firestore Rules.' : 'خطأ: ' + e.code; })));
 }
 
-onAuthStateChanged(auth, u => {
+async function loadUserWorkspace(user) {
+  const profileSnap = await getDoc(doc(db, 'users', user.uid));
+  if (!profileSnap.exists()) throw new Error('لا يوجد ملف عضوية لهذا الحساب في users.');
+  const profile = profileSnap.data();
+  if (profile.active !== true) throw new Error('هذا الحساب موقوف أو غير مفعل.');
+  if (!profile.pharmacyId || !['owner', 'manager', 'employee'].includes(profile.role)) throw new Error('ملف العضوية ناقص أو الدور غير صحيح.');
+  const pharmacySnap = await getDoc(doc(db, 'pharmacies', profile.pharmacyId));
+  if (!pharmacySnap.exists() || pharmacySnap.data().active === false) throw new Error('الصيدلية غير موجودة أو غير مفعلة.');
+  activePharmacyId = String(profile.pharmacyId);
+  activePharmacyName = String(profile.pharmacyName || pharmacySnap.data().name || 'صيدليتي');
+  currentRole = profile.role;
+  activateTenantStorage(activePharmacyId);
+}
+
+onAuthStateChanged(auth, async u => {
   unsubs.forEach(f => f()); unsubs = [];
   if (catalogUnsub) { catalogUnsub(); catalogUnsub = null; }
+  activePharmacyId = null; activePharmacyName = ''; currentRole = '';
   catalogReady = false; sharedDrugCatalog = [];
-  kinds.forEach(k => { ready[k] = false; });
+  kinds.forEach(k => { ready[k] = false; cloud[k] = {}; });
   $('logoutBtn').style.display = u ? '' : 'none';
-  if (u) {
-    $('authGate').style.display = 'flex';
+  if (!u) {
+    $('authGate').style.display = 'flex'; $('gateForm').style.display = ''; $('gateMsg').textContent = '';
+    return;
+  }
+  $('authGate').style.display = 'flex'; $('gateForm').style.display = 'none';
+  $('gateMsg').textContent = 'جاري التحقق من عضوية الحساب…';
+  try {
+    await loadUserWorkspace(u);
     startSync();
     catalogUnsub = onSnapshot(collection(db, 'drug_catalog'), snap => {
       sharedDrugCatalog = snap.docs.map(d => ({id:d.id, ...d.data()}));
@@ -1738,8 +1814,11 @@ onAuthStateChanged(auth, u => {
       catalogReady = false;
       if ($('catalogStatus')) $('catalogStatus').textContent = 'تعذر تحميل قاعدة الأدوية: ' + (e.code || 'تحقق من صلاحيات Firestore Rules');
     });
-  } else {
-    $('authGate').style.display = 'flex'; $('gateForm').style.display = ''; $('gateMsg').textContent = '';
+  } catch (e) {
+    $('gateForm').style.display = 'none';
+    $('gateMsg').textContent = e.code === 'permission-denied'
+      ? 'تعذر قراءة ملف العضوية أو الصيدلية. يجب تحديث Firestore Rules قبل تشغيل النسخة الجديدة.'
+      : (e.message || 'تعذر تحميل بيانات الحساب.');
   }
 });
 
