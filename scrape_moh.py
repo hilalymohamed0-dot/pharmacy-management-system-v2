@@ -3,13 +3,14 @@
 import json, sys, time, urllib.request, urllib.error
 from html.parser import HTMLParser
 
-ROOT = "https://moh.gov.sy/%D8%A7%D9%84%D8%A3%D8%AF%D9%88%D9%8A%D8%A9"
-BASE = ROOT + "?page={}"
+ROOT = "https://moh.gov.sy/drugs"
+PARAM = "page"   # يتحدد تلقائياً أدناه
+BASE = ROOT + "?{}={}"
 HEADERS = {
     "User-Agent": "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 Chrome/124.0 Mobile Safari/537.36",
     "Accept-Language": "ar,en;q=0.8",
 }
-MAX_PAGES = 1500
+MAX_PAGES = 1300
 DELAY = 0.6
 
 class Rows(HTMLParser):
@@ -30,7 +31,7 @@ class Rows(HTMLParser):
         if self._in_td: self._cell.append(data)
 
 def fetch(page):
-    url = ROOT if page == 1 else BASE.format(page)
+    url = ROOT if page == 1 else BASE.format(PARAM, page)
     for attempt in range(4):
         try:
             req = urllib.request.Request(url, headers=HEADERS)
@@ -47,6 +48,21 @@ def fetch(page):
 def parse(html):
     p = Rows(); p.feed(html)
     return [r for r in p.rows if r[0] and r[0] != "الاسم التجاري"]
+
+# اكتشاف اسم متغير الصفحات: نجرب عدة أسماء ونختار اللي بيعطي صفحة ثانية مختلفة
+_first = fetch(1)
+if _first is None:
+    print("تعذر فتح صفحة الأدوية الأولى"); sys.exit(1)
+_first_rows = parse(_first)
+print("الصفحة 1: عدد الصفوف", len(_first_rows), flush=True)
+for cand in ("page", "p", "pageNumber", "currentPage", "pg"):
+    PARAM = cand
+    h = fetch(2)
+    r = parse(h) if h else []
+    if r and r != _first_rows:
+        print("متغير الصفحات:", cand, flush=True); break
+else:
+    print("لم أستطع تحديد متغير الصفحات"); PARAM = "page"
 
 seen, out = set(), []
 for page in range(1, MAX_PAGES + 1):
