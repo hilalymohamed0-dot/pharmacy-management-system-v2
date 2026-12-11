@@ -360,7 +360,7 @@
         <p class="muted">أنشئ نسخة احتياطية من الأدوية والمبيعات وديون الزبائن ودفعاتهم وحسابات الموردين ودفعاتهم واحفظها في مكان آمن. استعادة النسخة تستبدل البيانات الحالية.</p>
         <div class="backup-row">
           <button class="btn" onclick="exportBackup()">تنزيل نسخة احتياطية</button>
-          <button class="btn secondary" onclick="document.getElementById('backupFile').click()">استعادة نسخة</button>
+          <button class="btn secondary" id="restoreBtn" onclick="if (currentRole !== 'owner') { showToast('استعادة النسخة الاحتياطية متاحة للمالك فقط.'); return; } document.getElementById('backupFile').click()">استعادة نسخة</button>
           <input id="backupFile" type="file" accept="application/json,.json" hidden onchange="importBackup(event)">
         </div>
       </div>
@@ -1446,12 +1446,23 @@
     function importBackup(event) {
       const file = event.target.files?.[0];
       if (!file) return;
+      if (currentRole !== 'owner') { showToast('استعادة النسخة الاحتياطية متاحة للمالك فقط.'); event.target.value = ''; return; }
       const reader = new FileReader();
       reader.onload = () => {
         try {
           const data = JSON.parse(reader.result);
           if (!data || data.app !== 'pharmacy-management-system' || !Array.isArray(data.medicines)) throw new Error('invalid');
-          if (!confirm('ستُستبدل قائمة الأدوية الحالية ببيانات النسخة الاحتياطية. هل تريد المتابعة؟')) return;
+          const parts = [
+            ['الأدوية', medicines.length, data.medicines.length],
+            ...(Array.isArray(data.sales) ? [['المبيعات', sales.length, data.sales.length]] : []),
+            ...(Array.isArray(data.receipts) ? [['استلام البضاعة', receipts.length, data.receipts.length]] : []),
+            ...(Array.isArray(data.supplierPayments) ? [['دفعات الموردين', supplierPayments.length, data.supplierPayments.length]] : [])
+          ];
+          const msg = '⚠️ ستُستبدل البيانات التالية بما في الملف، وما ليس في الملف سيُحذف نهائياً من هذا الجهاز ومن السحابة لكل الأجهزة:\n\n'
+            + parts.map(x => '• ' + x[0] + ': الحالي ' + x[1] + ' ← في الملف ' + x[2]).join('\n')
+            + '\n\nتاريخ النسخة: ' + (data.exportedAt ? new Date(data.exportedAt).toLocaleString('ar') : 'غير معروف')
+            + '\n\nيُنصح بتنزيل نسخة احتياطية حالية أولاً. هل تريد المتابعة؟';
+          if (!confirm(msg)) return;
           medicines = data.medicines;
           if (Array.isArray(data.sales)) { sales = data.sales; saveSales(); }
           if (Array.isArray(data.receipts)) { receipts = data.receipts; saveReceipts(); }
