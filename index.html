@@ -498,7 +498,7 @@
           <div class="field"><label for="medicineBarcode">الباركود</label><input id="medicineBarcode" maxlength="80" placeholder="أدخل أو امسح الباركود" inputmode="numeric" onchange="autoFillFromBarcode(this.value)" onkeydown="if(event.key==='Enter'){event.preventDefault();autoFillFromBarcode(this.value);}"></div>
           <div class="field" style="display:flex;align-items:end"><button type="button" class="btn secondary" style="width:100%" onclick="startScanner()">📷 مسح بالكاميرا</button></div>
           <div class="field full"><label for="medicineBarcodes">باركودات إضافية (اختياري)</label><input id="medicineBarcodes" maxlength="300" placeholder="باركودات ثانية لنفس الدواء، افصل بينها بفاصلة"></div>
-          <div class="field"><label for="medicineCategory">التصنيف</label><input id="medicineCategory" maxlength="60" placeholder="مسكنات، مضادات..."></div>
+          <div class="field"><label for="medicineCategory">التصنيف</label><input id="medicineCategory" maxlength="60" list="categoryList" autocomplete="off" placeholder="اختر أو اكتب تصنيفاً"><datalist id="categoryList"></datalist></div>
           <div class="field"><label for="medicineSupplier">الشركة / المورد</label><input id="medicineSupplier" maxlength="100" placeholder="اسم الشركة أو المورد"></div>
           <div class="field"><label for="purchasePrice">سعر الشراء (ل.س) *</label><input id="purchasePrice" type="number" min="0" step="1" required inputmode="decimal"></div>
           <div class="field"><label for="salePrice">سعر البيع (ل.س) *</label><input id="salePrice" type="number" min="0" step="1" required inputmode="decimal"></div>
@@ -716,7 +716,23 @@
       return !!code && getBarcodes(m).includes(code);
     }
 
+    const STANDARD_CATEGORIES = [
+      'مسكنات وخافضات حرارة', 'مضادات التهاب', 'مضادات حيوية', 'مضادات فطرية', 'مضادات فيروسية', 'أدوية الطفيليات والديدان',
+      'أدوية السعال والرشح', 'مضادات الحساسية', 'أدوية الربو والجهاز التنفسي', 'أدوية المعدة والهضم', 'أدوية الإسهال والإمساك',
+      'أدوية الضغط والقلب', 'مدرات البول', 'أدوية الكوليسترول', 'أدوية السكري', 'أدوية الغدة الدرقية', 'هرمونات وكورتيزون',
+      'فيتامينات ومعادن', 'مكملات غذائية', 'أدوية الأعصاب والصرع', 'مهدئات ومنومات', 'مضادات الاكتئاب', 'أدوية العظام والمفاصل',
+      'أدوية العيون', 'أدوية الأذن والأنف', 'أدوية الجلدية والكريمات', 'مطهرات وعناية بالجروح', 'أدوية النساء والحمل',
+      'أدوية الأطفال', 'أدوية المسالك البولية', 'مميعات ومضادات التخثر', 'عناية شخصية ومستحضرات تجميل', 'مستلزمات طبية'
+    ];
+
+    function fillCategoryList() {
+      const mine = medicines.map(m => String(m.category || '').trim()).filter(Boolean);
+      const all = [...new Set(STANDARD_CATEGORIES.concat(mine))].sort((a, b) => a.localeCompare(b, 'ar'));
+      document.getElementById('categoryList').innerHTML = all.map(v => `<option value="${safeText(v)}"></option>`).join('');
+    }
+
     function fillShelfList() {
+      fillCategoryList();
       const shelves = [...new Set(medicines.map(m => String(m.shelf || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'ar'));
       document.getElementById('shelfList').innerHTML = shelves.map(v => `<option value="${safeText(v)}"></option>`).join('');
     }
