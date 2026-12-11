@@ -165,6 +165,9 @@
     .admin-card { background:#fff; border:1px solid var(--line); border-radius:14px; padding:14px; margin-bottom:10px; }
     .admin-row { display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; }
     .admin-meta { color:var(--muted); font-size:11px; line-height:1.8; }
+    .admin-subscription { margin-top:10px; padding-top:10px; border-top:1px solid var(--line); }
+    .admin-subscription select { width:100%; padding:10px; border:1px solid var(--line); border-radius:9px; background:#fff; margin:7px 0; }
+    .admin-subscription .btn { width:100%; }
     @media (max-width:380px) {
       .form-grid { grid-template-columns:1fr; }
       .field.full { grid-column:auto; }
@@ -301,7 +304,7 @@
 
     <section class="page" id="page-platform-admin">
       <div class="section-heading"><div><h2>إدارة منصة إيبلا</h2><div class="muted">لوحة الإدارة المركزية</div></div><button class="btn secondary small" onclick="refreshPlatformPharmacies()">تحديث</button></div>
-      <div class="notice">هذه اللوحة مخصصة لمدير المنصة فقط. إنشاء سجل صيدلية لا ينشئ حساب مالك تلقائياً؛ تهيئة حساب المالك ستكون عبر إجراء آمن منفصل.</div>
+      <div class="notice">هذه اللوحة مخصصة لمدير المنصة فقط. يمكنك منح الصيدلية اشتراكاً تجريبياً لمدة 30 يوماً أو سنوياً لمدة 365 يوماً. الصيدليات القديمة التي لم يُحدد لها اشتراك تبقى كما هي حتى تعيين خطة لها.</div>
       <div class="form-card" style="margin-bottom:14px">
         <h3 style="margin-top:0">إضافة سجل صيدلية</h3>
         <div class="field"><label for="newPharmacyName">اسم الصيدلية</label><input id="newPharmacyName" maxlength="100" placeholder="مثال: صيدلية النور"></div>
@@ -1456,7 +1459,7 @@
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
 import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
-import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, collection, doc, getDoc, getDocs, onSnapshot, writeBatch, setDoc, updateDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, collection, doc, getDoc, getDocs, onSnapshot, writeBatch, setDoc, updateDoc, serverTimestamp, Timestamp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 
 const app = initializeApp({
   apiKey: "AIzaSyBJlsPvnICfR7Dh9UnnRGsoP6boCdpJp20",
@@ -1780,6 +1783,11 @@ async function loadUserWorkspace(user) {
   if (!profile.pharmacyId || !['owner', 'manager', 'employee'].includes(profile.role)) throw new Error('ملف العضوية ناقص أو الدور غير صحيح.');
   const pharmacySnap = await getDoc(doc(db, 'pharmacies', profile.pharmacyId));
   if (!pharmacySnap.exists() || pharmacySnap.data().active === false) throw new Error('الصيدلية غير موجودة أو غير مفعلة.');
+  const pharmacyData = pharmacySnap.data();
+  const platformAdmin = await verifyPlatformAdmin(user);
+  if (!platformAdmin && pharmacyData.subscriptionEndAt && typeof pharmacyData.subscriptionEndAt.toDate === 'function' && pharmacyData.subscriptionEndAt.toDate().getTime() <= Date.now()) {
+    throw new Error('انتهى اشتراك هذه الصيدلية. يرجى التواصل مع إدارة إيبلا لتجديد الاشتراك.');
+  }
   activePharmacyId = String(profile.pharmacyId);
   activePharmacyName = String(profile.pharmacyName || pharmacySnap.data().name || 'صيدليتي');
   currentRole = profile.role;
@@ -1794,6 +1802,11 @@ async function verifyPlatformAdmin(user) {
   return isPlatformAdmin;
 }
 
+function platformDateLabel(value) {
+  if (!value || typeof value.toDate !== 'function') return 'غير محدد';
+  return value.toDate().toLocaleDateString('ar');
+}
+
 window.refreshPlatformPharmacies = async function () {
   if (!isPlatformAdmin || !auth.currentUser) return;
   $('platformPharmacyStatus').textContent = 'جاري تحميل الصيدليات…';
@@ -1801,8 +1814,37 @@ window.refreshPlatformPharmacies = async function () {
     const snap = await getDocs(collection(db, 'pharmacies'));
     const rows = snap.docs.map(d => ({id:d.id, ...d.data()})).sort((a,b) => String(a.name||'').localeCompare(String(b.name||''), 'ar'));
     $('platformPharmacyStatus').textContent = 'عدد الصيدليات: ' + rows.length;
-    $('platformPharmacyList').innerHTML = rows.map(ph => `<article class="admin-card"><div class="admin-row"><b>${escapeCatalogText(ph.name || 'صيدلية دون اسم')}</b><span class="tag ${ph.active === false ? 'expired' : ''}">${ph.active === false ? 'موقوفة' : 'مفعّلة'}</span></div><div class="admin-meta">المعرّف: ${escapeCatalogText(ph.id)}<br>معرّف المالك: ${escapeCatalogText(ph.ownerUid || 'لم يُعيّن بعد')}</div><button class="btn ${ph.active === false ? '' : 'danger'} small" style="margin-top:9px" onclick="togglePlatformPharmacy('${escapeCatalogText(ph.id)}', ${ph.active === false ? 'true' : 'false'})">${ph.active === false ? 'تفعيل الصيدلية' : 'إيقاف الصيدلية'}</button></article>`).join('') || '<div class="empty">لا توجد صيدليات مسجلة.</div>';
+    $('platformPharmacyList').innerHTML = rows.map(ph => {
+      const endDate = ph.subscriptionEndAt && typeof ph.subscriptionEndAt.toDate === 'function' ? ph.subscriptionEndAt.toDate() : null;
+      const expired = !!endDate && endDate.getTime() <= Date.now();
+      const planLabel = ph.subscriptionPlan === 'trial' ? 'تجريبي' : ph.subscriptionPlan === 'annual' ? 'سنوي' : 'لم يُحدد';
+      const subLabel = !endDate ? 'غير محدد' : expired ? 'منتهي' : 'نشط';
+      const daysLeft = endDate && !expired ? Math.ceil((endDate.getTime() - Date.now()) / 86400000) : 0;
+      return `<article class="admin-card"><div class="admin-row"><b>${escapeCatalogText(ph.name || 'صيدلية دون اسم')}</b><span class="tag ${ph.active === false || expired ? 'expired' : ''}">${ph.active === false ? 'موقوفة' : expired ? 'انتهى الاشتراك' : 'مفعّلة'}</span></div><div class="admin-meta">المعرّف: ${escapeCatalogText(ph.id)}<br>معرّف المالك: ${escapeCatalogText(ph.ownerUid || 'لم يُعيّن بعد')}<br>الخطة: ${planLabel} · حالة الاشتراك: ${subLabel}<br>تاريخ الانتهاء: ${platformDateLabel(ph.subscriptionEndAt)}${daysLeft ? `<br>المتبقي: ${daysLeft} يوماً` : ''}</div><button class="btn ${ph.active === false ? '' : 'danger'} small" style="margin-top:9px" onclick="togglePlatformPharmacy('${escapeCatalogText(ph.id)}', ${ph.active === false ? 'true' : 'false'})">${ph.active === false ? 'تفعيل الصيدلية' : 'إيقاف الصيدلية'}</button><div class="admin-subscription"><label for="subPlan_${escapeCatalogText(ph.id)}">تعيين أو تجديد الاشتراك</label><select id="subPlan_${escapeCatalogText(ph.id)}"><option value="trial" ${ph.subscriptionPlan === 'trial' ? 'selected' : ''}>تجريبي — 30 يوماً</option><option value="annual" ${ph.subscriptionPlan === 'annual' ? 'selected' : ''}>سنوي — 365 يوماً</option></select><button class="btn secondary small" onclick="setPlatformSubscription('${escapeCatalogText(ph.id)}')">حفظ / تجديد الاشتراك</button></div></article>`;
+    }).join('') || '<div class="empty">لا توجد صيدليات مسجلة.</div>';
   } catch (e) { $('platformPharmacyStatus').textContent = 'تعذر تحميل القائمة: ' + (e.code || e.message); }
+};
+
+window.setPlatformSubscription = async function (id) {
+  if (!isPlatformAdmin || !auth.currentUser) return showToast('ليست لديك صلاحية إدارة المنصة.');
+  const select = $('subPlan_' + id);
+  if (!select) return showToast('تعذر العثور على اختيار الاشتراك.');
+  const plan = select.value;
+  if (!['trial', 'annual'].includes(plan)) return showToast('نوع الاشتراك غير صحيح.');
+  const days = plan === 'trial' ? 30 : 365;
+  if (!confirm(`تأكيد منح ${plan === 'trial' ? 'اشتراك تجريبي لمدة 30 يوماً' : 'اشتراك سنوي لمدة 365 يوماً'}؟ يبدأ الاشتراك من الآن.`)) return;
+  const start = new Date();
+  const end = new Date(start.getTime() + days * 24 * 60 * 60 * 1000);
+  try {
+    await updateDoc(doc(db, 'pharmacies', id), {
+      subscriptionPlan: plan,
+      subscriptionStartAt: Timestamp.fromDate(start),
+      subscriptionEndAt: Timestamp.fromDate(end),
+      subscriptionUpdatedAt: serverTimestamp()
+    });
+    showToast('تم حفظ الاشتراك بنجاح.');
+    await refreshPlatformPharmacies();
+  } catch (e) { showToast('تعذر حفظ الاشتراك: ' + (e.code || e.message)); }
 };
 
 window.togglePlatformPharmacy = async function (id, active) {
