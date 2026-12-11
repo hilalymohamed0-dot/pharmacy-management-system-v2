@@ -162,6 +162,9 @@
     .rep-val { font-weight:bold; color:var(--primary-dark); white-space:nowrap; }
     .rep-val.bad { color:var(--danger); }
     .rep-title { font-size:15px; margin:18px 0 8px; }
+    .admin-card { background:#fff; border:1px solid var(--line); border-radius:14px; padding:14px; margin-bottom:10px; }
+    .admin-row { display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; }
+    .admin-meta { color:var(--muted); font-size:11px; line-height:1.8; }
     @media (max-width:380px) {
       .form-grid { grid-template-columns:1fr; }
       .field.full { grid-column:auto; }
@@ -295,6 +298,18 @@
       </div>
       <div class="notice">احفظ النسخة الاحتياطية بشكل دوري. لا تعتمد على بقاء البيانات في المتصفح وحده، فقد تُحذف عند مسح بيانات المتصفح أو تغيير الهاتف.</div>
     </section>
+
+    <section class="page" id="page-platform-admin">
+      <div class="section-heading"><div><h2>إدارة منصة إيبلا</h2><div class="muted">لوحة الإدارة المركزية</div></div><button class="btn secondary small" onclick="refreshPlatformPharmacies()">تحديث</button></div>
+      <div class="notice">هذه اللوحة مخصصة لمدير المنصة فقط. إنشاء سجل صيدلية لا ينشئ حساب مالك تلقائياً؛ تهيئة حساب المالك ستكون عبر إجراء آمن منفصل.</div>
+      <div class="form-card" style="margin-bottom:14px">
+        <h3 style="margin-top:0">إضافة سجل صيدلية</h3>
+        <div class="field"><label for="newPharmacyName">اسم الصيدلية</label><input id="newPharmacyName" maxlength="100" placeholder="مثال: صيدلية النور"></div>
+        <button class="btn" style="width:100%;margin-top:10px" onclick="createPlatformPharmacy()">إنشاء سجل الصيدلية</button>
+      </div>
+      <div id="platformPharmacyStatus" class="muted" style="margin-bottom:10px">جاري تحميل الصيدليات…</div>
+      <div id="platformPharmacyList" class="list"></div>
+    </section>
   </main>
 
   <nav class="bottom-nav">
@@ -305,6 +320,7 @@
     <button data-page="debts" onclick="showPage('debts')"><span>📒</span>الديون</button>
     <button data-page="suppliers" onclick="showPage('suppliers')"><span>🏭</span>الموردون</button>
     <button data-page="backup" onclick="showPage('backup')"><span>🗂️</span>النسخ</button>
+    <button id="platformAdminNav" data-page="platform-admin" style="display:none" onclick="showPage('platform-admin')"><span>🛡️</span>إدارة إيبلا</button>
   </nav>
 
   <div class="modal" id="supplierPaymentModal">
@@ -552,6 +568,7 @@
       if (page === 'debts') renderDebts();
       if (page === 'suppliers') renderSuppliers();
       if (page === 'sell') { renderSell(); setTimeout(() => document.getElementById('sellSearch').focus(), 50); }
+      if (page === 'platform-admin') refreshPlatformPharmacies();
     }
 
     function getBarcodes(m) {
@@ -1439,7 +1456,7 @@
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
 import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
-import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, collection, doc, getDoc, onSnapshot, writeBatch, setDoc } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, collection, doc, getDoc, getDocs, onSnapshot, writeBatch, setDoc, updateDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 
 const app = initializeApp({
   apiKey: "AIzaSyBJlsPvnICfR7Dh9UnnRGsoP6boCdpJp20",
@@ -1455,6 +1472,7 @@ const db = initializeFirestore(app, { localCache: persistentLocalCache({ tabMana
 // بيانات كل صيدلية تُحفظ داخل مسار مستقل في Firestore.
 let activePharmacyId = null;
 let activePharmacyName = '';
+let isPlatformAdmin = false;
 const K = {
   medicines:        { key: STORAGE_KEY,           get: () => medicines,        set: v => { medicines = v; } },
   sales:            { key: SALES_KEY,             get: () => sales,            set: v => { sales = v; } },
@@ -1768,10 +1786,50 @@ async function loadUserWorkspace(user) {
   activateTenantStorage(activePharmacyId);
 }
 
+// Central platform administration. Authorization is enforced by Firestore Rules, not UI visibility.
+async function verifyPlatformAdmin(user) {
+  const snap = await getDoc(doc(db, 'platform_admins', user.uid));
+  isPlatformAdmin = snap.exists() && snap.data().active === true;
+  $('platformAdminNav').style.display = isPlatformAdmin ? '' : 'none';
+  return isPlatformAdmin;
+}
+
+window.refreshPlatformPharmacies = async function () {
+  if (!isPlatformAdmin || !auth.currentUser) return;
+  $('platformPharmacyStatus').textContent = 'جاري تحميل الصيدليات…';
+  try {
+    const snap = await getDocs(collection(db, 'pharmacies'));
+    const rows = snap.docs.map(d => ({id:d.id, ...d.data()})).sort((a,b) => String(a.name||'').localeCompare(String(b.name||''), 'ar'));
+    $('platformPharmacyStatus').textContent = 'عدد الصيدليات: ' + rows.length;
+    $('platformPharmacyList').innerHTML = rows.map(ph => `<article class="admin-card"><div class="admin-row"><b>${escapeCatalogText(ph.name || 'صيدلية دون اسم')}</b><span class="tag ${ph.active === false ? 'expired' : ''}">${ph.active === false ? 'موقوفة' : 'مفعّلة'}</span></div><div class="admin-meta">المعرّف: ${escapeCatalogText(ph.id)}<br>معرّف المالك: ${escapeCatalogText(ph.ownerUid || 'لم يُعيّن بعد')}</div><button class="btn ${ph.active === false ? '' : 'danger'} small" style="margin-top:9px" onclick="togglePlatformPharmacy('${escapeCatalogText(ph.id)}', ${ph.active === false ? 'true' : 'false'})">${ph.active === false ? 'تفعيل الصيدلية' : 'إيقاف الصيدلية'}</button></article>`).join('') || '<div class="empty">لا توجد صيدليات مسجلة.</div>';
+  } catch (e) { $('platformPharmacyStatus').textContent = 'تعذر تحميل القائمة: ' + (e.code || e.message); }
+};
+
+window.togglePlatformPharmacy = async function (id, active) {
+  if (!isPlatformAdmin || !auth.currentUser) return showToast('ليست لديك صلاحية إدارة المنصة.');
+  if (id === activePharmacyId && active === false) return showToast('لا يمكن إيقاف الصيدلية المرتبطة بحساب مدير المنصة الحالي.');
+  if (!confirm(active ? 'تأكيد تفعيل هذه الصيدلية؟' : 'تأكيد إيقاف هذه الصيدلية؟')) return;
+  try { await updateDoc(doc(db, 'pharmacies', id), {active}); showToast('تم تحديث حالة الصيدلية.'); await refreshPlatformPharmacies(); }
+  catch (e) { showToast('تعذر تحديث الصيدلية: ' + (e.code || e.message)); }
+};
+
+window.createPlatformPharmacy = async function () {
+  if (!isPlatformAdmin || !auth.currentUser) return showToast('ليست لديك صلاحية إدارة المنصة.');
+  const name = $('newPharmacyName').value.trim();
+  if (!name) return showToast('اكتب اسم الصيدلية أولاً.');
+  const id = 'pharmacy_' + (crypto.randomUUID ? crypto.randomUUID().replace(/-/g,'').slice(0,12) : Date.now());
+  try {
+    await setDoc(doc(db, 'pharmacies', id), {name, active:true, createdAt:serverTimestamp(), ownerUid:''});
+    $('newPharmacyName').value = '';
+    showToast('تم إنشاء سجل الصيدلية. يلزم ربط حساب مالكها بشكل آمن قبل تسجيل الدخول.');
+    await refreshPlatformPharmacies();
+  } catch (e) { showToast('تعذر إنشاء الصيدلية: ' + (e.code || e.message)); }
+};
+
 onAuthStateChanged(auth, async u => {
   unsubs.forEach(f => f()); unsubs = [];
   if (catalogUnsub) { catalogUnsub(); catalogUnsub = null; }
-  activePharmacyId = null; activePharmacyName = ''; currentRole = '';
+  activePharmacyId = null; activePharmacyName = ''; currentRole = ''; isPlatformAdmin = false; $('platformAdminNav').style.display = 'none';
   catalogReady = false; sharedDrugCatalog = [];
   kinds.forEach(k => { ready[k] = false; cloud[k] = {}; });
   $('logoutBtn').style.display = u ? '' : 'none';
@@ -1783,6 +1841,7 @@ onAuthStateChanged(auth, async u => {
   $('gateMsg').textContent = 'جاري التحقق من عضوية الحساب…';
   try {
     await loadUserWorkspace(u);
+    await verifyPlatformAdmin(u);
     startSync();
     catalogUnsub = onSnapshot(collection(db, 'drug_catalog'), snap => {
       sharedDrugCatalog = snap.docs.map(d => ({id:d.id, ...d.data()}));
