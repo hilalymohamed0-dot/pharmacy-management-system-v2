@@ -1524,7 +1524,7 @@
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
 import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
-import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, collection, doc, getDoc, getDocs, onSnapshot, writeBatch, setDoc, updateDoc, serverTimestamp, Timestamp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, collection, doc, getDoc, getDocs, onSnapshot, writeBatch, setDoc, updateDoc, serverTimestamp, Timestamp, increment } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 
 const app = initializeApp({
   apiKey: "AIzaSyBJlsPvnICfR7Dh9UnnRGsoP6boCdpJp20",
@@ -1784,7 +1784,11 @@ async function writeOps(kind, ops) {
   if (!activePharmacyId || !ops.length) return;
   for (let i = 0; i < ops.length; i += 400) {
     const b = writeBatch(db);
-    ops.slice(i, i + 400).forEach(([t, id, data]) => t === 'set' ? b.set(tenantDoc(kind, id), data) : b.delete(tenantDoc(kind, id)));
+    ops.slice(i, i + 400).forEach(([t, id, data]) => {
+      if (t === 'set') b.set(tenantDoc(kind, id), data);
+      else if (t === 'upd') b.update(tenantDoc(kind, id), data);
+      else b.delete(tenantDoc(kind, id));
+    });
     await b.commit();
   }
 }
@@ -1792,11 +1796,31 @@ async function writeOps(kind, ops) {
 async function push(kind) {
   if (!activePharmacyId || !ready[kind]) return;
   const next = toMap(K[kind].get()), prev = cloud[kind] || {}, ops = [];
-  for (const id in next) if (prev[id] !== next[id]) ops.push(['set', id, JSON.parse(next[id])]);
+  for (const id in next) {
+    if (prev[id] === next[id]) continue;
+    const n = JSON.parse(next[id]);
+    if (kind === 'medicines' && id in prev) {
+      // الكمية تُرسل كفرق (increment) كي لا يمحو جهاز بيع جهازاً آخر؛ باقي الحقول تُرسل كما هي.
+      const p = JSON.parse(prev[id]);
+      const upd = {};
+      for (const k in n) { if (k !== 'quantity' && canon(n[k]) !== canon(p[k])) upd[k] = n[k]; }
+      const delta = (Number(n.quantity) || 0) - (Number(p.quantity) || 0);
+      if (delta !== 0) upd.quantity = increment(delta);
+      if (Object.keys(upd).length) ops.push(['upd', id, upd, n]);
+    } else {
+      ops.push(['set', id, n]);
+    }
+  }
   for (const id in prev) if (!(id in next)) ops.push(['del', id]);
   if (!ops.length) { cloud[kind] = next; return; }
   try {
-    await writeOps(kind, ops);
+    try {
+      await writeOps(kind, ops);
+    } catch (e) {
+      // إذا حُذف الدواء من جهاز آخر فالتحديث يفشل؛ نعيد كتابته كاملاً.
+      if (e && e.code === 'not-found') await writeOps(kind, ops.map(o => o[0] === 'upd' ? ['set', o[1], o[3]] : o));
+      else throw e;
+    }
     cloud[kind] = next;
   } catch (e) {
     showToast('تعذر الرفع إلى Firebase: ' + (e.code || e.message || 'خطأ غير معروف'));
