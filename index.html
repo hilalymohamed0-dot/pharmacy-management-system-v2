@@ -157,6 +157,13 @@
     .medicine-values { display:flex; flex-wrap:wrap; gap:7px 14px; margin-top:9px; font-size:12px; }
     .tag { display:inline-block; padding:4px 8px; border-radius:20px; font-size:10px; background:#eaf4f2; color:var(--primary-dark); }
     .tag.low { background:#fff4db; color:var(--warning); }
+    .tag.shelf { background:#e4eff7; color:#2c5f84; font-weight:bold; margin-top:3px; }
+    .bulk-bar { position:sticky; top:8px; z-index:4; margin-bottom:12px; border-color:#b9dcd6; }
+    .bulk-on .medicine { cursor:pointer; animation:none; }
+    .bulk-on .medicine-buttons { display:none; }
+    .medicine.picked { border-color:var(--primary); background:#f1faf8; box-shadow:0 0 0 2px #087f7522; }
+    .pick-mark { width:24px; height:24px; border-radius:8px; border:2px solid #b9cfcb; display:grid; place-items:center; margin-bottom:8px; color:#fff; font-size:14px; background:#fff; }
+    .medicine.picked .pick-mark { background:var(--primary); border-color:var(--primary); }
     .tag.expired { background:#ffedeb; color:var(--danger); }
     .medicine-buttons { display:flex; gap:6px; margin-top:10px; }
     .medicine-buttons button { flex:1; }
@@ -348,6 +355,16 @@
         <button class="btn secondary small" onclick="setFilter('all')">كل الأدوية</button>
         <button class="btn secondary small" onclick="setFilter('low')">منخفضة الكمية</button>
         <button class="btn secondary small" onclick="setFilter('expiry')">قريبة الصلاحية</button>
+        <button class="btn secondary small" onclick="toggleBulkMode()">📍 تعيين موقع جماعي</button>
+      </div>
+      <div id="bulkBar" class="card bulk-bar" style="display:none">
+        <div class="section-heading" style="margin:0 0 9px"><b id="bulkCount">0 دواء محدد</b><span class="muted">اضغط على الأدوية لتحديدها</span></div>
+        <div class="actions" style="margin-bottom:10px">
+          <button class="btn secondary small" onclick="bulkSelectShown()">☑ تحديد كل المعروض</button>
+          <button class="btn light small" onclick="bulkClear()">إلغاء التحديد</button>
+        </div>
+        <input id="bulkShelf" type="text" maxlength="40" list="shelfList" autocomplete="off" placeholder="الموقع الجديد، مثال: رف 3 - درج 2">
+        <div class="form-actions"><button class="btn" onclick="applyBulkShelf()">تطبيق على المحدد</button><button class="btn light" onclick="toggleBulkMode()">إنهاء</button></div>
       </div>
       <div class="list" id="medicineList"></div>
     </section>
@@ -487,6 +504,7 @@
           <div class="field"><label for="salePrice">سعر البيع (ل.س) *</label><input id="salePrice" type="number" min="0" step="1" required inputmode="decimal"></div>
           <div class="field"><label for="quantity">الكمية الحالية *</label><input id="quantity" type="number" min="0" step="1" required inputmode="numeric"></div>
           <div class="field"><label for="minQuantity">حد التنبيه عند الكمية</label><input id="minQuantity" type="number" min="0" step="1" value="5" inputmode="numeric"></div>
+          <div class="field full"><label for="medicineShelf">📍 موقع الدواء (الرف / الدرج)</label><input id="medicineShelf" type="text" maxlength="40" list="shelfList" autocomplete="off" placeholder="مثال: رف 3 - درج 2"><datalist id="shelfList"></datalist></div>
           <div class="field full"><label for="expiryDate">تاريخ انتهاء الصلاحية</label><input id="expiryDate" type="date"></div>
           <div class="field full"><label for="medicineNotes">ملاحظات</label><textarea id="medicineNotes" rows="2" maxlength="300" placeholder="ملاحظات اختيارية"></textarea></div>
           <div class="field full">
@@ -698,7 +716,13 @@
       return !!code && getBarcodes(m).includes(code);
     }
 
+    function fillShelfList() {
+      const shelves = [...new Set(medicines.map(m => String(m.shelf || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'ar'));
+      document.getElementById('shelfList').innerHTML = shelves.map(v => `<option value="${safeText(v)}"></option>`).join('');
+    }
+
     function openAddForm() {
+      fillShelfList();
       document.getElementById('medicineForm').reset();
       document.getElementById('medicineId').value = '';
       document.getElementById('catalogResults').style.display = 'none';
@@ -733,6 +757,8 @@
       document.getElementById('salePrice').value = item.salePrice ?? 0;
       document.getElementById('quantity').value = item.quantity ?? 0;
       document.getElementById('minQuantity').value = item.minQuantity ?? 5;
+      fillShelfList();
+      document.getElementById('medicineShelf').value = item.shelf || '';
       document.getElementById('expiryDate').value = item.expiryDate || '';
       document.getElementById('medicineNotes').value = item.notes || '';
       document.getElementById('formTitle').textContent = 'تعديل بيانات الدواء';
@@ -770,6 +796,7 @@
         category: document.getElementById('medicineCategory').value.trim(),
         supplier: document.getElementById('medicineSupplier').value.trim(),
         purchasePrice, salePrice, quantity, minQuantity,
+        shelf: document.getElementById('medicineShelf').value.trim(),
         expiryDate: document.getElementById('expiryDate').value,
         notes: document.getElementById('medicineNotes').value.trim(),
         createdAt: old?.createdAt || new Date().toISOString(),
@@ -829,6 +856,57 @@
       supplierSelect.value = suppliers.includes(selectedSupplier) ? selectedSupplier : '';
     }
 
+    let bulkMode = false;
+    const bulkSel = new Set();
+    let lastShown = [];
+
+    function updateBulkBar() {
+      document.getElementById('bulkCount').textContent = number(bulkSel.size) + ' دواء محدد';
+    }
+
+    function toggleBulkMode() {
+      bulkMode = !bulkMode;
+      bulkSel.clear();
+      if (bulkMode) fillShelfList();
+      document.getElementById('bulkBar').style.display = bulkMode ? '' : 'none';
+      document.getElementById('bulkShelf').value = '';
+      renderInventory();
+      updateBulkBar();
+    }
+
+    function toggleBulk(id) {
+      if (bulkSel.has(id)) bulkSel.delete(id); else bulkSel.add(id);
+      renderInventory();
+      updateBulkBar();
+    }
+
+    function bulkSelectShown() {
+      lastShown.forEach(m => bulkSel.add(m.id));
+      renderInventory();
+      updateBulkBar();
+    }
+
+    function bulkClear() {
+      bulkSel.clear();
+      renderInventory();
+      updateBulkBar();
+    }
+
+    function applyBulkShelf() {
+      const shelf = document.getElementById('bulkShelf').value.trim();
+      if (!bulkSel.size) return showToast('حدد دواءً واحداً على الأقل.');
+      const msg = shelf
+        ? 'تعيين الموقع «' + shelf + '» لعدد ' + number(bulkSel.size) + ' دواء؟'
+        : 'الحقل فارغ: سيتم مسح موقع ' + number(bulkSel.size) + ' دواء. هل تريد المتابعة؟';
+      if (!confirm(msg)) return;
+      const now = new Date().toISOString();
+      medicines = medicines.map(m => bulkSel.has(m.id) ? { ...m, shelf, updatedAt: now } : m);
+      if (saveMedicines()) {
+        showToast(shelf ? 'تم تعيين الموقع لـ ' + number(bulkSel.size) + ' دواء.' : 'تم مسح الموقع.');
+        toggleBulkMode();
+      }
+    }
+
     function renderInventory() {
       const list = document.getElementById('medicineList');
       refreshInventoryFilterOptions();
@@ -837,13 +915,16 @@
       const supplier = document.getElementById('supplierFilter')?.value || '';
       let filtered = medicines.filter(m =>
         (String(m.name || '').toLowerCase().includes(query) ||
-         getBarcodes(m).join(' ').toLowerCase().includes(query)) &&
+         getBarcodes(m).join(' ').toLowerCase().includes(query) ||
+         String(m.shelf || '').toLowerCase().includes(query)) &&
         (!category || String(m.category || '').trim() === category) &&
         (!supplier || String(m.supplier || '').trim() === supplier)
       );
       if (currentFilter === 'low') filtered = filtered.filter(m => Number(m.quantity) <= Number(m.minQuantity));
       if (currentFilter === 'expiry') filtered = filtered.filter(m => isNearExpiry(m.expiryDate));
       document.getElementById('inventoryCount').textContent = number(filtered.length) + ' صنف';
+      lastShown = filtered;
+      list.classList.toggle('bulk-on', bulkMode);
       if (!filtered.length) {
         list.innerHTML = '<div class="empty">لا توجد أدوية مطابقة.<br>اضغط «إضافة» لتسجيل أول دواء في المستودع.</div>';
         return;
@@ -852,8 +933,10 @@
         const low = Number(m.quantity) <= Number(m.minQuantity);
         const expired = m.expiryDate && new Date(m.expiryDate + 'T00:00:00') < new Date(new Date().toDateString());
         const expiryTag = m.expiryDate ? (expired ? '<span class="tag expired">منتهي الصلاحية</span>' : isNearExpiry(m.expiryDate) ? '<span class="tag low">قريب الصلاحية</span>' : '') : '';
+        const picked = bulkMode && bulkSel.has(m.id);
         return `
-          <article class="medicine">
+          <article class="medicine${picked ? ' picked' : ''}" ${bulkMode ? `onclick="toggleBulk('${safeText(m.id)}')"` : ''}>
+            ${bulkMode ? '<div class="pick-mark">' + (picked ? '✔' : '') + '</div>' : ''}
             <div class="medicine-top">
               <div>
                 <h3>${safeText(m.name)}</h3>
@@ -871,6 +954,7 @@
               ${m.expiryDate ? '<span>الصلاحية: <b>' + safeText(m.expiryDate) + '</b></span>' : ''}
             </div>
             <div class="medicine-meta">${m.supplier ? 'المورد: ' + safeText(m.supplier) : ''}</div>
+            ${m.shelf ? '<div style="margin-top:6px"><span class="tag shelf">📍 ' + safeText(m.shelf) + '</span></div>' : ''}
             <div class="medicine-buttons">
               <button class="btn secondary small" onclick="openReceive('${safeText(m.id)}')">📥 استلام</button>
               <button class="btn secondary small" onclick="editMedicine('${safeText(m.id)}')">تعديل</button>
@@ -962,7 +1046,7 @@
           </div>` : (out ? '<div class="muted" style="padding:4px 8px 8px">لا توجد بدائل متوفرة ضمن التصنيف نفسه.</div>' : '');
         return `<div>
           <button class="sell-hit" ${out ? 'disabled' : ''} onclick="addToCart('${safeText(m.id)}', true)">
-            <span><b>${safeText(m.name)}</b><br><span class="muted">${out ? 'نفد من المخزون' : 'المتوفر: ' + number(m.quantity)}${m.expiryDate ? ' · الصلاحية: ' + safeText(m.expiryDate) : ''}</span></span>
+            <span><b>${safeText(m.name)}</b><br><span class="muted">${out ? 'نفد من المخزون' : 'المتوفر: ' + number(m.quantity)}${m.expiryDate ? ' · الصلاحية: ' + safeText(m.expiryDate) : ''}</span>${m.shelf ? '<br><span class="tag shelf">📍 ' + safeText(m.shelf) + '</span>' : ''}</span>
             <span class="price">${money(m.salePrice)}</span>
           </button>${alternativesHtml}</div>`;
       }).join('');
