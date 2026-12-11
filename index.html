@@ -427,6 +427,8 @@
   <div class="toast" id="toast"></div>
 
   <script>
+    // Shared with the Firebase module: classic UI handlers read the active role.
+    var currentRole = '';
     let STORAGE_KEY = 'pharmacy_inventory_v1';
     let SALES_KEY = 'pharmacy_sales_v1';
     let medicines = loadMedicines();
@@ -435,8 +437,7 @@
     let supplierPayments = loadSupplierPayments();
     let sales = loadSales();
     let receipts = loadReceipts();
-    // Snapshot of the old single-pharmacy local data; imported once into the first assigned pharmacy.
-    const LEGACY_LOCAL_DATA = { medicines: medicines.slice(), sales: sales.slice(), receipts: receipts.slice(), supplierPayments: supplierPayments.slice() };
+    // Old single-pharmacy local data is intentionally left untouched; EBLA starts a clean tenant workspace.
     let reportTab = 'sales';
     let salesPeriod = 'today';
     let cart = [];
@@ -485,48 +486,36 @@
       }
     }
 
+    // Local browser storage is best-effort only. Firestore is the source of truth
+    // for each pharmacy, so a full localStorage quota must not block cloud sync.
     function saveSupplierPayments() {
-      try {
-        localStorage.setItem(SUPPLIER_PAYMENTS_KEY, JSON.stringify(supplierPayments));
-        return true;
-      } catch (error) {
-        showToast('تعذر حفظ دفعات الموردين. مساحة التخزين قد تكون ممتلئة.');
-        return false;
-      }
+      try { localStorage.setItem(SUPPLIER_PAYMENTS_KEY, JSON.stringify(supplierPayments)); }
+      catch (error) { showToast('تعذر حفظ نسخة محلية لدفعات الموردين؛ ستتم محاولة مزامنتها مع السحابة.'); }
+      return true;
     }
 
     function saveReceipts() {
-      try {
-        localStorage.setItem(RECEIPTS_KEY, JSON.stringify(receipts));
-        return true;
-      } catch (error) {
-        showToast('تعذر حفظ سجل الاستلام. قد تكون مساحة التخزين ممتلئة.');
-        return false;
-      }
+      try { localStorage.setItem(RECEIPTS_KEY, JSON.stringify(receipts)); }
+      catch (error) { showToast('تعذر حفظ نسخة محلية للاستلام؛ ستتم محاولة مزامنتها مع السحابة.'); }
+      return true;
     }
 
     function saveSales() {
-      try {
-        localStorage.setItem(SALES_KEY, JSON.stringify(sales));
-        return true;
-      } catch (error) {
-        showToast('تعذر حفظ المبيعات. قد تكون مساحة التخزين ممتلئة.');
-        return false;
-      }
+      try { localStorage.setItem(SALES_KEY, JSON.stringify(sales)); }
+      catch (error) { showToast('تعذر حفظ نسخة محلية للمبيعات؛ ستتم محاولة مزامنتها مع السحابة.'); }
+      return true;
     }
 
     function saveMedicines() {
-      try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(medicines));
-        renderDashboard();
-        renderInventory();
-        renderSell();
-        renderReports();
-        return true;
-      } catch (error) {
-        showToast('تعذر الحفظ. قد تكون مساحة التخزين ممتلئة.');
-        return false;
-      }
+      let localSaved = true;
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(medicines)); }
+      catch (error) { localSaved = false; }
+      renderDashboard();
+      renderInventory();
+      renderSell();
+      renderReports();
+      if (!localSaved) showToast('تعذر حفظ نسخة محلية؛ ستتم محاولة مزامنة الأدوية مع سحابة الصيدلية.');
+      return true;
     }
 
     function money(value) {
@@ -1466,7 +1455,6 @@ const db = initializeFirestore(app, { localCache: persistentLocalCache({ tabMana
 // بيانات كل صيدلية تُحفظ داخل مسار مستقل في Firestore.
 let activePharmacyId = null;
 let activePharmacyName = '';
-let currentRole = '';
 const K = {
   medicines:        { key: STORAGE_KEY,           get: () => medicines,        set: v => { medicines = v; } },
   sales:            { key: SALES_KEY,             get: () => sales,            set: v => { sales = v; } },
@@ -1488,38 +1476,34 @@ function tenantDoc(kind, id) {
   if (!activePharmacyId) throw new Error('لم يتم تحديد الصيدلية');
   return doc(db, 'pharmacies', activePharmacyId, kind, String(id));
 }
+function tenantStorageGet(key) {
+  try { return localStorage.getItem(key); } catch (e) { return null; }
+}
+function tenantStorageSet(key, value) {
+  try { localStorage.setItem(key, value); return true; } catch (e) { return false; }
+}
 function activateTenantStorage(pharmacyId) {
-  const oldKeys = { medicines: 'pharmacy_inventory_v1', sales: 'pharmacy_sales_v1', receipts: 'pharmacy_receipts_v1', supplierPayments: 'pharmacy_supplier_payments_v1' };
+  // v2 keys deliberately start empty and do not import the previous single-pharmacy test data.
+  // The old keys remain on the device and are not deleted.
   const newKeys = {
-    medicines: 'ebla_' + pharmacyId + '_medicines_v1',
-    sales: 'ebla_' + pharmacyId + '_sales_v1',
-    receipts: 'ebla_' + pharmacyId + '_receipts_v1',
-    supplierPayments: 'ebla_' + pharmacyId + '_supplierPayments_v1'
+    medicines: 'ebla_' + pharmacyId + '_medicines_v2',
+    sales: 'ebla_' + pharmacyId + '_sales_v2',
+    receipts: 'ebla_' + pharmacyId + '_receipts_v2',
+    supplierPayments: 'ebla_' + pharmacyId + '_supplierPayments_v2'
   };
-  const values = { medicines, sales, receipts, supplierPayments };
-  const legacyAlreadyImported = localStorage.getItem('ebla_legacy_imported_v1') === '1';
+  const values = {};
   for (const kind of kinds) {
-    const stored = localStorage.getItem(newKeys[kind]);
+    const stored = tenantStorageGet(newKeys[kind]);
     if (stored !== null) {
       try { values[kind] = JSON.parse(stored); } catch (e) { values[kind] = []; }
-    } else if (!legacyAlreadyImported && Array.isArray(LEGACY_LOCAL_DATA[kind])) {
-      values[kind] = LEGACY_LOCAL_DATA[kind].slice();
-      try { localStorage.setItem(newKeys[kind], JSON.stringify(values[kind])); } catch (e) {}
     } else values[kind] = [];
   }
-  if (!legacyAlreadyImported) localStorage.setItem('ebla_legacy_imported_v1', '1');
   STORAGE_KEY = newKeys.medicines; SALES_KEY = newKeys.sales;
   RECEIPTS_KEY = newKeys.receipts; SUPPLIER_PAYMENTS_KEY = newKeys.supplierPayments;
   for (const kind of kinds) {
     K[kind].key = newKeys[kind];
     K[kind].set(Array.isArray(values[kind]) ? values[kind] : []);
   }
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(medicines));
-    localStorage.setItem(SALES_KEY, JSON.stringify(sales));
-    localStorage.setItem(RECEIPTS_KEY, JSON.stringify(receipts));
-    localStorage.setItem(SUPPLIER_PAYMENTS_KEY, JSON.stringify(supplierPayments));
-  } catch (e) {}
   for (const kind of kinds) { ready[kind] = false; cloud[kind] = {}; }
   rerender();
 }
@@ -1709,27 +1693,31 @@ const canon = o => JSON.stringify(o, (k, v) => v && typeof v === 'object' && !Ar
   ? Object.keys(v).sort().reduce((a, x) => (a[x] = v[x], a), {}) : v);
 const toMap = arr => { const m = {}; (arr || []).forEach(x => { if (x && x.id != null) m[String(x.id)] = canon(x); }); return m; };
 const same = (a, b) => { const ka = Object.keys(a), kb = Object.keys(b); return ka.length === kb.length && ka.every(k => a[k] === b[k]); };
-const migrated = kind => localStorage.getItem('ebla_cloud_migrated_' + activePharmacyId + '_' + kind) === '1';
 
-function writeOps(kind, ops) {
+async function writeOps(kind, ops) {
   if (!activePharmacyId || !ops.length) return;
   for (let i = 0; i < ops.length; i += 400) {
     const b = writeBatch(db);
     ops.slice(i, i + 400).forEach(([t, id, data]) => t === 'set' ? b.set(tenantDoc(kind, id), data) : b.delete(tenantDoc(kind, id)));
-    b.commit().catch(e => showToast('تعذر الرفع للسحابة: ' + (e.code || e.message)));
+    await b.commit();
   }
 }
 
-function push(kind) {
+async function push(kind) {
   if (!activePharmacyId || !ready[kind]) return;
   const next = toMap(K[kind].get()), prev = cloud[kind] || {}, ops = [];
   for (const id in next) if (prev[id] !== next[id]) ops.push(['set', id, JSON.parse(next[id])]);
   for (const id in prev) if (!(id in next)) ops.push(['del', id]);
-  cloud[kind] = next;
-  if (ops.length) writeOps(kind, ops);
+  if (!ops.length) { cloud[kind] = next; return; }
+  try {
+    await writeOps(kind, ops);
+    cloud[kind] = next;
+  } catch (e) {
+    showToast('تعذر الرفع إلى Firebase: ' + (e.code || e.message || 'خطأ غير معروف'));
+  }
 }
 
-// نحافظ على الحفظ المحلي، لكن بمفتاح منفصل لكل صيدلية، ثم نزامن مسارها السحابي.
+// الحفظ المحلي اختياري؛ مزامنة Firestore هي المرجع الأساسي لكل صيدلية.
 const wrap = (fn, kind) => { const orig = window[fn]; window[fn] = function () { const ok = orig.apply(this, arguments); if (ok) push(kind); return ok; }; };
 wrap('saveMedicines', 'medicines'); wrap('saveSales', 'sales'); wrap('saveReceipts', 'receipts'); wrap('saveSupplierPayments', 'supplierPayments');
 
@@ -1737,24 +1725,13 @@ function rerender() { try { renderDashboard(); renderInventory(); renderSell(); 
 
 function onSnap(kind, snap) {
   const docs = snap.docs.map(d => { const x = d.data(); if (x.id == null) x.id = d.id; return x; });
-  if (snap.metadata.fromCache && !docs.length && !migrated(kind)) return;
   const cm = toMap(docs);
   const local = K[kind].get();
-  if (!migrated(kind)) {
-    const only = (local || []).filter(x => x && x.id != null && !(String(x.id) in cm));
-    if (only.length) writeOps(kind, only.map(x => ['set', String(x.id), JSON.parse(canon(x))]));
-    only.forEach(x => { cm[String(x.id)] = canon(x); docs.push(x); });
-    localStorage.setItem('ebla_cloud_migrated_' + activePharmacyId + '_' + kind, '1');
-  }
   cloud[kind] = cm; ready[kind] = true;
   if (!same(cm, toMap(local))) {
-    const byId = {}; docs.forEach(x => byId[String(x.id)] = x);
-    const keep = (local || []).filter(x => x && String(x.id) in byId).map(x => byId[String(x.id)]);
-    const have = new Set(keep.map(x => String(x.id)));
-    const added = docs.filter(x => !have.has(String(x.id))).sort((a, b) => String(a.date || a.createdAt || '').localeCompare(String(b.date || b.createdAt || '')));
-    const arr = keep.concat(added);
+    const arr = docs.slice().sort((a, b) => String(a.date || a.createdAt || '').localeCompare(String(b.date || b.createdAt || '')));
     K[kind].set(arr);
-    try { localStorage.setItem(K[kind].key, JSON.stringify(arr)); } catch (e) {}
+    tenantStorageSet(K[kind].key, JSON.stringify(arr));
     rerender();
   }
   $('connectionStatus').textContent = snap.metadata.fromCache ? '● محلي (بانتظار السحابة)' : '● متزامن';
