@@ -20,6 +20,58 @@
       --shadow: 0 5px 20px #173b3b0d;
     }
     * { box-sizing: border-box; }
+
+    /* Modern EBLA sign-in screen */
+    .auth-gate {
+      position:fixed; inset:0; z-index:9999; display:flex; align-items:center; justify-content:center;
+      overflow:hidden; padding:24px 18px; background:radial-gradient(ellipse at 12% 12%,#dff4ef 0,transparent 38%),
+      radial-gradient(ellipse at 90% 88%,#fff0d9 0,transparent 34%),#f7faf9;
+    }
+    .auth-glow { position:absolute; border-radius:50%; pointer-events:none; filter:blur(1px); }
+    .auth-glow-one { width:260px; height:260px; top:-145px; right:-80px; background:#0b8d7b12; }
+    .auth-glow-two { width:220px; height:220px; bottom:-130px; left:-70px; background:#e4aa3918; }
+    .login-card {
+      position:relative; z-index:1; width:min(100%,420px); padding:36px 34px 25px; background:#ffffffed;
+      border:1px solid #e5eeeb; border-radius:25px; box-shadow:0 24px 70px #174b4214,0 3px 12px #174b4208;
+      backdrop-filter:blur(12px);
+    }
+    .brand-lockup { display:flex; align-items:center; justify-content:center; gap:13px; direction:ltr; margin-bottom:34px; }
+    .brand-pill { position:relative; width:53px; height:29px; border-radius:30px; transform:rotate(-38deg); overflow:hidden;
+      background:linear-gradient(90deg,#e84b4b 0 50%,#f2bd43 50% 100%); box-shadow:0 5px 12px #b96c3730; }
+    .brand-pill:after { content:""; position:absolute; top:0; bottom:0; left:50%; width:2px; background:#ffffffbd; }
+    .brand-word { display:flex; flex-direction:column; align-items:flex-start; line-height:1; }
+    .brand-word strong { color:#173b3b; font-size:29px; letter-spacing:3px; font-weight:800; }
+    .brand-word small { color:#82918e; font-size:7px; letter-spacing:1.55px; margin-top:6px; }
+    .login-intro { text-align:center; margin-bottom:27px; }
+    .login-kicker { display:inline-block; color:#087f75; background:#e9f5f2; border-radius:30px; padding:6px 12px; font-size:11px; font-weight:bold; margin-bottom:13px; }
+    .login-intro h1 { margin:0; color:#203b3a; font-size:23px; line-height:1.5; }
+    .login-intro h1 em { color:#0a8a78; font-style:normal; }
+    .login-intro p { margin:7px 0 0; color:#81908d; font-size:12px; line-height:1.8; }
+    .login-form label { margin:0 0 8px; color:#425956; font-size:12px; font-weight:700; }
+    .login-input-wrap { display:flex; align-items:center; gap:10px; height:51px; padding:0 13px; margin-bottom:18px;
+      border:1px solid #e0eae7; border-radius:12px; background:#fbfdfc; transition:.2s; }
+    .login-input-wrap:focus-within { border-color:#0b9a87; box-shadow:0 0 0 4px #0b9a8712; background:#fff; }
+    .login-input-wrap span { color:#91a5a0; font-size:17px; width:19px; text-align:center; }
+    .login-input-wrap input { border:0!important; outline:0; box-shadow:none!important; background:transparent!important; padding:10px 0!important;
+      margin:0!important; height:100%; min-width:0; font-size:14px!important; }
+    .login-input-wrap input::placeholder { color:#aab8b4; }
+    .login-submit { display:flex; justify-content:center; align-items:center; gap:12px; width:100%; min-height:51px; margin-top:5px;
+      border:0; border-radius:12px; color:#fff; font-weight:bold; font-size:14px; background:linear-gradient(105deg,#0b9581,#087166);
+      box-shadow:0 8px 18px #087f7530; transition:transform .18s,box-shadow .18s; }
+    .login-submit:hover { transform:translateY(-1px); box-shadow:0 11px 22px #087f7538; }
+    .login-submit span { font-size:19px; line-height:1; }
+    .login-message { color:#c0392b; font-size:12px; line-height:1.7; min-height:18px; text-align:center; margin:10px 0 0; }
+    .login-foot { display:flex; justify-content:center; align-items:center; gap:7px; color:#91a09c; font-size:10px; margin-top:15px; }
+    .secure-dot { width:6px; height:6px; border-radius:50%; background:#25a487; box-shadow:0 0 0 3px #25a48718; }
+    .auth-bottom { position:absolute; bottom:17px; color:#9aa9a5; font-size:10px; letter-spacing:.2px; }
+    .auth-bottom span { color:#d5a33b; padding:0 5px; }
+    @media(max-width:480px) {
+      .auth-gate { padding:18px 16px 54px; }
+      .login-card { padding:30px 23px 22px; border-radius:22px; }
+      .brand-lockup { margin-bottom:29px; }
+      .login-intro h1 { font-size:21px; }
+      .auth-bottom { bottom:14px; }
+    }
     body {
       margin: 0; background: var(--bg); color: var(--ink);
       font-family: Tahoma, Arial, sans-serif; padding-bottom: 82px;
@@ -176,17 +228,30 @@
   </style>
 </head>
 <body>
-  <div id="authGate" style="position:fixed;inset:0;z-index:9999;background:#f4f7f6;display:flex;align-items:center;justify-content:center;padding:20px">
-    <div style="background:#fff;border-radius:16px;padding:22px;width:100%;max-width:380px;box-shadow:0 4px 16px #0002;text-align:center">
-      <div style="font-size:40px">💊</div>
-      <h2 style="margin:6px 0 14px">إيبلا EBLA</h2>
-      <div id="gateForm">
-        <input id="loginEmail" type="email" dir="ltr" placeholder="الإيميل" style="width:100%;padding:12px;margin-bottom:8px;border:1px solid #cfd8d5;border-radius:8px;font-size:16px">
-        <input id="loginPass" type="password" dir="ltr" placeholder="كلمة المرور" style="width:100%;padding:12px;margin-bottom:10px;border:1px solid #cfd8d5;border-radius:8px;font-size:16px">
-        <button id="loginBtn" style="width:100%;padding:12px;border:0;border-radius:8px;background:#0f8b6d;color:#fff;font-size:16px">دخول</button>
+  <div id="authGate" class="auth-gate">
+    <div class="auth-glow auth-glow-one"></div>
+    <div class="auth-glow auth-glow-two"></div>
+    <section class="login-card" aria-label="تسجيل الدخول إلى إيبلا">
+      <div class="brand-lockup">
+        <div class="brand-pill" aria-hidden="true"><span></span></div>
+        <div class="brand-word"><strong>EBLA</strong><small>PHARMACY MANAGEMENT</small></div>
       </div>
-      <p id="gateMsg" style="color:#c0392b;font-size:14px;min-height:20px;margin:12px 0 0"></p>
-    </div>
+      <div class="login-intro">
+        <span class="login-kicker">مرحباً بعودتك</span>
+        <h1>إدارة صيدليتك، <em>بذكاء.</em></h1>
+        <p>سجّل الدخول للوصول إلى مساحة عمل صيدليتك.</p>
+      </div>
+      <div id="gateForm" class="login-form">
+        <label for="loginEmail">البريد الإلكتروني</label>
+        <div class="login-input-wrap"><span aria-hidden="true">✉</span><input id="loginEmail" type="email" dir="ltr" autocomplete="username" placeholder="name@example.com"></div>
+        <label for="loginPass">كلمة المرور</label>
+        <div class="login-input-wrap"><span aria-hidden="true">⌑</span><input id="loginPass" type="password" dir="ltr" autocomplete="current-password" placeholder="أدخل كلمة المرور"></div>
+        <button id="loginBtn" class="login-submit" type="button">تسجيل الدخول <span aria-hidden="true">←</span></button>
+      </div>
+      <p id="gateMsg" class="login-message" role="alert"></p>
+      <div class="login-foot"><span class="secure-dot"></span> مساحة عمل آمنة وخاصة بصيدليتك</div>
+    </section>
+    <div class="auth-bottom">EBLA <span>•</span> منصة إيبلا لإدارة الصيدليات</div>
   </div>
   <header>
     <div class="header-row">
