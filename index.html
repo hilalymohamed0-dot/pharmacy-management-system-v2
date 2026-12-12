@@ -443,6 +443,27 @@
       <div id="reportBody"></div>
     </section>
 
+    <section class="page" id="page-intelligence">
+      <div class="section-heading"><div><h2>🧠 EBLA Intelligence</h2><div class="muted">المساعد التحليلي الذكي لصيدليتك</div></div><span class="tag">نسخة تجريبية</span></div>
+      <div class="notice" style="margin-bottom:12px">يحلل هذا الإصدار بيانات الصيدلية المسجلة حالياً ويقدم مؤشرات قابلة للتحقق. المساعد للقراءة والتحليل فقط ولا ينفذ أي تعديل على المخزون أو الحسابات.</div>
+      <div id="eblaIntelStats" class="stats" style="margin-bottom:14px"></div>
+      <div class="form-card" style="margin-bottom:14px">
+        <div class="section-heading" style="margin:0 0 10px"><div><h3 style="margin:0">ماذا يحدث في صيدليتك؟</h3><div class="muted">ملخص تلقائي مبني على آخر 30 يوماً</div></div><span>✨</span></div>
+        <div id="eblaIntelInsights" class="list"></div>
+      </div>
+      <div class="form-card">
+        <h3 style="margin-top:0">اسأل EBLA</h3>
+        <div class="actions" style="margin-bottom:10px">
+          <button class="btn secondary small" type="button" onclick="askEbla('كيف هو ربحي خلال آخر 30 يوماً؟')">تحليل الربح</button>
+          <button class="btn secondary small" type="button" onclick="askEbla('ما الأدوية التي تحتاج إعادة طلب؟')">نواقص المخزون</button>
+          <button class="btn secondary small" type="button" onclick="askEbla('ما وضع الديون والصلاحيات؟')">الديون والصلاحية</button>
+        </div>
+        <div class="field"><label for="eblaIntelQuestion">اكتب سؤالك</label><input id="eblaIntelQuestion" type="text" maxlength="240" placeholder="مثال: لماذا انخفض ربحي؟" onkeydown="if(event.key==='Enter'){event.preventDefault();askEbla();}"></div>
+        <button class="btn" type="button" style="width:100%;margin-top:8px" onclick="askEbla()">تحليل السؤال</button>
+        <div id="eblaIntelAnswer" class="notice" style="display:none;margin-top:12px;white-space:pre-line"></div>
+      </div>
+    </section>
+
     <section class="page" id="page-debts">
       <div class="section-heading"><div><h2>دفتر ديون الزبائن</h2><div class="muted">الأرصدة والدفعات المسجلة</div></div></div>
       <div class="stats" style="margin-bottom:14px">
@@ -500,6 +521,7 @@
     <button data-page="inventory" onclick="showPage('inventory')"><span>💊</span>المخزون</button>
     <button data-page="reports" onclick="showPage('reports')"><span>📊</span>التقارير</button>
     <button id="accountingNav" data-page="accounting" onclick="showPage('accounting')"><span>💹</span>المحاسبة</button>
+    <button id="intelligenceNav" data-page="intelligence" onclick="showPage('intelligence')"><span>🧠</span>المساعد الذكي</button>
     <button data-page="debts" onclick="showPage('debts')"><span>📒</span>الديون</button>
     <button data-page="suppliers" onclick="showPage('suppliers')"><span>🏭</span>الموردون</button>
     <button data-page="backup" onclick="showPage('backup')"><span>🗂️</span>النسخ</button>
@@ -844,6 +866,10 @@
         showToast('المركز المالي متاح للمالك والمدير فقط.');
         return;
       }
+      if (page === 'intelligence' && !['owner', 'manager'].includes(currentRole)) {
+        showToast('المساعد الذكي متاح للمالك والمدير فقط في هذه النسخة.');
+        return;
+      }
       document.querySelectorAll('.page').forEach(el => el.classList.remove('active'));
       document.getElementById('page-' + page).classList.add('active');
       document.querySelectorAll('.bottom-nav button[data-page]').forEach(el => {
@@ -853,6 +879,7 @@
       if (page === 'home') renderDashboard();
       if (page === 'reports') renderReports();
       if (page === 'accounting') { renderAccounting(); renderCashBox(); }
+      if (page === 'intelligence') renderEblaIntelligence();
       if (page === 'debts') renderDebts();
       if (page === 'suppliers') renderSuppliers();
       if (page === 'sell') { renderSell(); setTimeout(() => document.getElementById('sellSearch').focus(), 50); }
@@ -1843,6 +1870,77 @@
       renderMonthlyProfitReport();
     }
 
+    // ===== EBLA Intelligence: read-only analytics MVP =====
+    function eblaIntelSnapshot(days = 30) {
+      const now = new Date();
+      const start = new Date(now.getTime() - days * 86400000);
+      const periodSales = sales.filter(x => { const d = new Date(x.date || 0); return Number.isFinite(d.getTime()) && d >= start && d <= now; });
+      const revenue = periodSales.reduce((n, x) => n + (Number(x.total) || 0), 0);
+      const costDataComplete = periodSales.every(x => Array.isArray(x.items) && x.items.every(item => item.cost !== undefined && item.cost !== null && Number.isFinite(Number(item.cost))));
+      const cost = periodSales.reduce((n, x) => n + (x.items || []).reduce((a, item) => a + (Number(item.cost) || 0) * (Number(item.qty) || 0), 0), 0);
+      const grossProfit = costDataComplete ? revenue - cost : null;
+      const expenses = cashTransactions.filter(x => x.type === 'expense' && new Date(x.date || 0) >= start && new Date(x.date || 0) <= now);
+      const expenseTotal = expenses.reduce((n, x) => n + (Number(x.amount) || 0), 0);
+      const net = grossProfit === null ? null : grossProfit - expenseTotal;
+      const receivables = sales.reduce((n, x) => n + Math.max(0, Number(x.remaining) || 0), 0);
+      const lowStock = medicines.filter(m => Number(m.quantity) <= Number(m.minQuantity ?? 5));
+      const expiredLots = [];
+      const nearLots = [];
+      medicines.forEach(m => normalizeMedicineLots(m).lots.forEach(lot => {
+        if (!lot.expiryDate || Number(lot.qty) <= 0) return;
+        const daysLeft = Math.ceil((new Date(lot.expiryDate + 'T00:00:00') - new Date(new Date().toDateString())) / 86400000);
+        const item = { name:m.name, qty:Number(lot.qty)||0, expiryDate:lot.expiryDate, daysLeft };
+        if (daysLeft < 0) expiredLots.push(item); else if (daysLeft <= 90) nearLots.push(item);
+      }));
+      return { days, periodSales, revenue, cost, costDataComplete, grossProfit, expenses:expenseTotal, net, receivables, lowStock, expiredLots, nearLots, salesCount:periodSales.length };
+    }
+
+    function renderEblaIntelligence() {
+      const stats = document.getElementById('eblaIntelStats');
+      const insights = document.getElementById('eblaIntelInsights');
+      if (!stats || !insights) return;
+      if (!['owner','manager'].includes(currentRole)) { stats.innerHTML = '<div class="empty">هذه الصفحة متاحة للمالك والمدير فقط.</div>'; insights.innerHTML = ''; return; }
+      const d = eblaIntelSnapshot(30);
+      stats.innerHTML = `
+        <div class="card"><div class="stat-label">مبيعات آخر 30 يوماً</div><div class="stat-value">${money(d.revenue)}</div><div class="muted">${number(d.salesCount)} فاتورة</div></div>
+        <div class="card"><div class="stat-label">الربح الإجمالي بعد الخصومات</div><div class="stat-value" style="color:${d.grossProfit===null?'var(--warning)':d.grossProfit>=0?'var(--primary)':'var(--danger)'}">${d.grossProfit===null?'بيانات التكلفة ناقصة':money(d.grossProfit)}</div><div class="muted">قبل المصاريف التشغيلية</div></div>
+        <div class="card"><div class="stat-label">النتيجة بعد المصاريف المسجلة</div><div class="stat-value" style="color:${d.net===null?'var(--warning)':d.net>=0?'var(--primary)':'var(--danger)'}">${d.net===null?'غير متاحة':money(d.net)}</div><div class="muted">تشمل المصاريف المستحقة</div></div>
+        <div class="card"><div class="stat-label">ديون الزبائن المفتوحة</div><div class="stat-value">${money(d.receivables)}</div><div class="muted">الرصيد الحالي</div></div>`;
+      const messages = [];
+      if (!d.salesCount) messages.push('لا توجد فواتير مبيعات خلال آخر 30 يوماً؛ لا يمكن إصدار تحليل ربح موثوق لهذه الفترة.');
+      else if (!d.costDataComplete) messages.push(`سجلت الصيدلية ${number(d.salesCount)} فاتورة خلال آخر 30 يوماً، لكن بعض بنود البيع لا تحتوي على تكلفة محفوظة؛ لذلك أخفينا رقم الربح حتى لا نعطيك نتيجة مضللة.`);
+      else messages.push(`سجلت الصيدلية ${number(d.salesCount)} فاتورة خلال آخر 30 يوماً. الربح الإجمالي المحسوب بعد الخصومات يساوي ${money(d.grossProfit)} قبل المصاريف التشغيلية.`);
+      messages.push(d.lowStock.length ? `يوجد ${number(d.lowStock.length)} صنف عند حد التنبيه أو دونه. راجع الكميات قبل إعداد طلبية الشراء.` : 'لا توجد أصناف حالياً عند حد التنبيه المحدد لها.');
+      if (d.expiredLots.length) messages.push(`تنبيه مهم: توجد ${number(d.expiredLots.length)} دفعة منتهية الصلاحية. راجعها فوراً ولا تصرفها قبل التحقق.`);
+      if (d.nearLots.length) messages.push(`توجد ${number(d.nearLots.length)} دفعة تنتهي خلال 90 يوماً؛ راجع الكميات وخطة التصريف أو الإرجاع.`);
+      messages.push(`إجمالي ديون الزبائن المفتوحة حالياً ${money(d.receivables)}.`);
+      insights.innerHTML = messages.map((m,i)=>`<div class="rep-row"><span>${i===0?'📊':i===1?'📦':i===2?'⛔':i===3?'⏳':'📒'} ${safeText(m)}</span></div>`).join('');
+    }
+
+    function askEbla(question) {
+      const input = document.getElementById('eblaIntelQuestion');
+      const answer = document.getElementById('eblaIntelAnswer');
+      const q = String(question || input?.value || '').trim().toLowerCase();
+      if (!answer) return;
+      if (!q) { showToast('اكتب سؤالاً أولاً.'); return; }
+      const d = eblaIntelSnapshot(30);
+      let result = '';
+      if (/ربح|ارباح|أرباح|مصاريف|مصروف|خسار|انخفض|المالي/.test(q)) {
+        result = `تحليل آخر 30 يوماً:\n• المبيعات: ${money(d.revenue)}\n• تكلفة البضاعة المباعة: ${money(d.cost)}\n• الربح الإجمالي بعد الخصومات: ${d.grossProfit===null?'غير متاح — توجد تكاليف ناقصة في بعض الفواتير':money(d.grossProfit)}\n• المصاريف المسجلة (مدفوعة ومستحقة): ${money(d.expenses)}\n• النتيجة التشغيلية التقديرية: ${d.net===null?'غير متاحة حتى تكتمل بيانات التكلفة':money(d.net)}\n\nهذه قراءة للفترة الحالية فقط. لمعرفة سبب ارتفاع الربح أو انخفاضه نحتاج مقارنة بفترة سابقة مماثلة، ولا يجوز اعتبارها أرباحاً نقدية في الصندوق.`;
+      } else if (/مخزون|نواقص|طلب|شراء|نفد|كمية/.test(q)) {
+        result = d.lowStock.length ? `الأصناف التي وصلت حد التنبيه أو دونه (${d.lowStock.length}):\n` + d.lowStock.slice(0,25).map(m=>`• ${m.name}: المتوفر ${number(m.quantity)}، حد التنبيه ${number(m.minQuantity ?? 5)}`).join('\n') + (d.lowStock.length>25?'\n… توجد أصناف إضافية.':'') + '\n\nهذه قائمة مراجعة وليست طلبية شراء تلقائية؛ يجب مراعاة المبيعات المتوقعة والمورد والرصيد.' : 'لا توجد أصناف عند حد التنبيه حالياً وفق الحدود المحددة في بطاقة كل دواء.';
+      } else if (/دين|ديون|زبون|ذمم/.test(q)) {
+        const debtors = sales.filter(x=>Number(x.remaining)>0).sort((a,b)=>(Number(b.remaining)||0)-(Number(a.remaining)||0)).slice(0,10);
+        result = `إجمالي الأرصدة المتبقية على الزبائن: ${money(d.receivables)}.\n` + (debtors.length ? 'أعلى الفواتير المتبقية:\n'+debtors.map(x=>`• ${x.customerName || 'زبون غير مسمى'}: ${money(x.remaining)}`).join('\n') : 'لا توجد فواتير مفتوحة حالياً.');
+      } else if (/صلاح|منته|انتهاء|تنتهي/.test(q)) {
+        result = `دفعات منتهية الصلاحية: ${d.expiredLots.length}\n` + (d.expiredLots.slice(0,15).map(x=>`• ${x.name}: ${number(x.qty)} وحدة — ${x.expiryDate}`).join('\n') || 'لا توجد دفعات منتهية مسجلة.') + `\n\nدفعات تنتهي خلال 90 يوماً: ${d.nearLots.length}\n` + (d.nearLots.slice(0,15).map(x=>`• ${x.name}: ${number(x.qty)} وحدة — ${x.expiryDate} (بعد ${x.daysLeft} يوم)`).join('\n') || 'لا توجد دفعات ضمن هذه المدة.');
+      } else {
+        result = 'أستطيع حالياً تحليل الأرباح والمصاريف، ونواقص المخزون، وديون الزبائن، ودفعات الصلاحية. اختر أحد الأسئلة المقترحة أو اسألني عن أحد هذه المواضيع.';
+      }
+      answer.textContent = result;
+      answer.style.display = 'block';
+    }
+
     function monthlyProfitData(year, monthIndex) {
       const start = new Date(year, monthIndex, 1, 0, 0, 0, 0);
       const end = new Date(year, monthIndex + 1, 1, 0, 0, 0, 0);
@@ -2160,6 +2258,7 @@
     renderSell();
     renderReports();
     renderDebts();
+    renderEblaIntelligence();
   </script>
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
@@ -2477,7 +2576,7 @@ async function push(kind) {
 const wrap = (fn, kind) => { const orig = window[fn]; window[fn] = function () { const ok = orig.apply(this, arguments); if (ok) push(kind); return ok; }; };
 wrap('saveMedicines', 'medicines'); wrap('saveSales', 'sales'); wrap('saveReceipts', 'receipts'); wrap('saveSupplierPayments', 'supplierPayments'); wrap('saveCashTransactions', 'cashTransactions');
 
-function rerender() { try { renderDashboard(); renderInventory(); renderSell(); renderReports(); renderDebts(); renderAccounting(); } catch (e) {} }
+function rerender() { try { renderDashboard(); renderInventory(); renderSell(); renderReports(); renderDebts(); renderAccounting(); renderEblaIntelligence(); } catch (e) {} }
 
 function onSnap(kind, snap) {
   const docs = snap.docs.map(d => { const x = d.data(); if (x.id == null) x.id = d.id; return x; });
@@ -2502,12 +2601,15 @@ function checkGate() {
     $('authGate').style.display = 'none';
     const accountingNav = $('accountingNav');
     if (accountingNav) accountingNav.style.display = currentRole === 'employee' ? 'none' : '';
+    const intelligenceNav = $('intelligenceNav');
+    if (intelligenceNav) intelligenceNav.style.display = currentRole === 'employee' ? 'none' : '';
     const g = $('greetLine');
     if (g) {
       const h = new Date().getHours();
       const roles = { owner:'المالك', manager:'المدير', employee:'الموظف' };
       g.textContent = (h < 12 ? '☀️ صباح الخير' : h < 18 ? '🌤️ مساء الخير' : '🌙 مساء الخير') + ' · ' + activePharmacyName + (roles[currentRole] ? ' · ' + roles[currentRole] : '');
     }
+    renderEblaIntelligence();
   }
 }
 
