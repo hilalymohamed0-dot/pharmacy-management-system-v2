@@ -405,7 +405,7 @@
         <div class="field"><label for="cashNote">ملاحظات أو رقم سند</label><input id="cashNote" maxlength="180" placeholder="اختياري"></div>
         <button class="btn" type="submit" style="width:100%;margin-top:10px">حفظ الحركة</button>
       </form>
-      <div class="form-card" style="margin-bottom:14px"><h3 style="margin-top:0">كشف حركة الصندوق</h3><div class="muted" style="margin-bottom:8px">سجّل الرصيد الافتتاحي الحالي عند بدء استخدام الصندوق؛ الحركات السابقة لتاريخه لن تدخل في رصيد الصندوق. لا يحسب الدين غير المحصل أو قيمة المخزون كنقد.</div><div id="cashLedger"></div><h4 style="margin:16px 0 8px">المصاريف المستحقة</h4><div id="cashPayables"></div></div>
+      <div class="form-card" style="margin-bottom:14px"><h3 style="margin-top:0">كشف حساب الصندوق</h3><div class="muted" style="margin-bottom:8px">يعرض المقبوضات والمدفوعات بترتيب زمني، مع الرصيد المتبقي بعد كل حركة. الفلتر الزمني أعلاه يحدد فترة العرض، بينما يبقى الرصيد التراكمي محسوباً من الرصيد الافتتاحي. لا يحسب الدين غير المحصل أو قيمة المخزون كنقد.</div><div id="cashLedger"></div><h4 style="margin:16px 0 8px">المصاريف المستحقة</h4><div id="cashPayables"></div></div>
       <h3 class="rep-title">دفتر الحركة المالية</h3>
       <div class="muted" style="margin-bottom:8px">سجل موحد للمبيعات والدفعات والمشتريات والاستلامات.</div>
       <div id="accountingLedger" class="form-card"></div>
@@ -1677,33 +1677,43 @@
     }
 
     function cashLedgerEntries(period = 'all') {
-      let start = periodStart(period);
-      const opening = cashTransactions.filter(x => x.type === 'opening').sort((a,b) => new Date(a.date || 0) - new Date(b.date || 0))[0];
-      // الرصيد الافتتاحي هو نقطة بدء الصندوق؛ نتجاهل الحركات التاريخية الأقدم منه حتى لا نكرر احتساب النقد الموجود حالياً.
-      if (opening && new Date(opening.date || 0) > start) start = new Date(opening.date);
+      const opening = cashTransactions
+        .filter(x => x.type === 'opening')
+        .sort((a,b) => new Date(a.date || 0) - new Date(b.date || 0))[0];
+      // نبدأ احتساب الرصيد من تاريخ الرصيد الافتتاحي، ونحسب الرصيد التراكمي على كامل التاريخ قبل تطبيق فلتر العرض.
+      const openingDate = opening ? new Date(opening.date || 0) : new Date(0);
       const entries = [];
       sales.forEach(sale => {
         if (sale.paymentMethod === 'credit') {
           (Array.isArray(sale.payments) ? sale.payments : []).forEach(pay => {
             const date = pay.date || sale.date;
-            if (new Date(date || 0) >= start && Number(pay.amount) > 0) entries.push({ id: 'cp-' + sale.id + '-' + (pay.id || date), date, direction: 'in', title: 'تحصيل دين زبون', detail: (sale.customerName || 'زبون') + ' · فاتورة ' + String(sale.id).slice(-6), amount: Number(pay.amount) || 0 });
+            if (new Date(date || 0) >= openingDate && Number(pay.amount) > 0) entries.push({ id: 'cp-' + sale.id + '-' + (pay.id || date), date, direction: 'in', title: 'تحصيل دين زبون', detail: (sale.customerName || 'زبون') + ' · فاتورة ' + String(sale.id).slice(-6), amount: Number(pay.amount) || 0 });
           });
-        } else if (new Date(sale.date || 0) >= start) {
+        } else if (new Date(sale.date || 0) >= openingDate) {
           entries.push({ id: 'sale-' + sale.id, date: sale.date, direction: 'in', title: 'مبيعات نقدية', detail: 'فاتورة ' + String(sale.id).slice(-6), amount: Number(sale.total) || 0 });
         }
       });
       supplierPayments.forEach(pay => {
-        if (new Date(pay.date || 0) >= start) entries.push({ id: 'sp-' + pay.id, date: pay.date, direction: 'out', title: 'دفعة لمورد', detail: pay.supplier || '', amount: Number(pay.amount) || 0 });
+        if (new Date(pay.date || 0) >= openingDate) entries.push({ id: 'sp-' + pay.id, date: pay.date, direction: 'out', title: 'دفعة لمورد', detail: pay.supplier || '', amount: Number(pay.amount) || 0 });
       });
       cashTransactions.forEach(tx => {
-        // تاريخ خروج المصروف المستحق من الصندوق هو تاريخ تسديده، لا تاريخ تسجيل الاستحقاق.
+        // المصروف المستحق لا يؤثر على الصندوق حتى التسديد الفعلي.
         if (tx.type === 'expense' && tx.paymentStatus === 'unpaid') return;
         const cashDate = tx.type === 'expense' && tx.paidAt ? tx.paidAt : tx.date;
-        if (new Date(cashDate || 0) < start) return;
+        if (new Date(cashDate || 0) < openingDate) return;
         const isIn = tx.type === 'opening' || tx.type === 'income';
-        entries.push({ id: 'manual-' + tx.id, date: cashDate, direction: isIn ? 'in' : 'out', title: tx.type === 'opening' ? 'رصيد افتتاحي' : tx.type === 'income' ? 'إيراد نقدي آخر' : tx.type === 'withdrawal' ? 'سحب للمالك' : 'تسديد مصروف مستحق', detail: [tx.category, tx.note].filter(Boolean).join(' · '), amount: Number(tx.amount) || 0 });
+        entries.push({ id: 'manual-' + tx.id, date: cashDate, direction: isIn ? 'in' : 'out', title: tx.type === 'opening' ? 'رصيد افتتاحي' : tx.type === 'income' ? 'إيراد نقدي آخر' : tx.type === 'withdrawal' ? 'سحب للمالك' : 'مصروف مدفوع', detail: [tx.category, tx.note].filter(Boolean).join(' · '), amount: Number(tx.amount) || 0 });
       });
-      return entries.sort((a,b) => new Date(b.date || 0) - new Date(a.date || 0));
+      // ترتيب تصاعدي لحساب الرصيد بعد كل حركة، مع كسر التعادل بمعرّف ثابت قدر الإمكان.
+      entries.sort((a,b) => new Date(a.date || 0) - new Date(b.date || 0) || String(a.id).localeCompare(String(b.id)));
+      let runningBalance = 0;
+      entries.forEach(entry => {
+        runningBalance += entry.direction === 'in' ? entry.amount : -entry.amount;
+        entry.balanceAfter = runningBalance;
+      });
+      const from = periodStart(period);
+      return entries.filter(entry => new Date(entry.date || 0) >= from)
+        .sort((a,b) => new Date(b.date || 0) - new Date(a.date || 0) || String(b.id).localeCompare(String(a.id)));
     }
 
     function renderCashBox() {
@@ -1723,7 +1733,7 @@
         <div class="card"><div class="stat-label">إجمالي المقبوضات</div><div class="stat-value">${money(incoming)}</div></div>
         <div class="card"><div class="stat-label">إجمالي المدفوعات</div><div class="stat-value">${money(outgoing)}</div></div>
         <div class="card"><div class="stat-label">مصروفات مستحقة غير مدفوعة</div><div class="stat-value" style="color:var(--warning)">${money(unpaidExpenses)}</div></div>`;
-      ledger.innerHTML = rows.length ? rows.slice(0,150).map(x => `<div class="rep-row"><div style="min-width:0;flex:1"><b>${x.direction === 'in' ? '⬅️' : '➡️'} ${safeText(x.title)}</b><div class="muted">${accountingDateLabel(x.date)} · ${safeText(x.detail || '')}</div></div><div class="rep-val" style="color:${x.direction === 'in' ? 'var(--primary)' : 'var(--danger)'}">${x.direction === 'in' ? '+' : '−'} ${money(x.amount)}</div></div>`).join('') : '<div class="empty">لا توجد حركات صندوق في الفترة المحددة.</div>';
+      ledger.innerHTML = rows.length ? `<div class="muted" style="padding:4px 0 10px">يعرض الكشف أحدث 150 حركة، والرصيد التراكمي محسوب من الرصيد الافتتاحي حتى كل حركة.</div>` + rows.slice(0,150).map(x => `<div class="rep-row"><div style="min-width:0;flex:1"><b>${x.direction === 'in' ? '⬅️' : '➡️'} ${safeText(x.title)}</b><div class="muted">${accountingDateLabel(x.date)} · ${safeText(x.detail || '')}</div><div class="muted" style="margin-top:3px">الرصيد بعد الحركة: <b style="color:${x.balanceAfter >= 0 ? 'var(--primary)' : 'var(--danger)'}">${money(x.balanceAfter)}</b></div></div><div style="text-align:left"><div class="rep-val" style="color:${x.direction === 'in' ? 'var(--primary)' : 'var(--danger)'}">${x.direction === 'in' ? '+' : '−'} ${money(x.amount)}</div><div class="muted">${x.direction === 'in' ? 'مقبوض' : 'مدفوع'}</div></div></div>`).join('') : '<div class="empty">لا توجد حركات صندوق في الفترة المحددة.</div>';
       if (payables) {
         const due = cashTransactions.filter(x => x.type === 'expense' && x.paymentStatus === 'unpaid').sort((a,b) => new Date(a.date || 0) - new Date(b.date || 0));
         payables.innerHTML = due.length ? due.map(x => `<div class="rep-row"><div style="min-width:0;flex:1"><b>${safeText(x.category || 'مصروف مستحق')}</b><div class="muted">${accountingDateLabel(x.date)} · ${safeText(x.note || 'غير مدفوع')}</div></div><div style="text-align:left"><div class="rep-val bad">${money(x.amount)}</div><button class="btn small" style="margin-top:6px" onclick="settleAccruedExpense('${String(x.id).replace(/'/g, '')}')">تسديد الآن</button></div></div>`).join('') : '<div class="empty">لا توجد مصاريف مستحقة غير مدفوعة.</div>';
