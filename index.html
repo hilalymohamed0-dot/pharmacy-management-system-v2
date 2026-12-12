@@ -393,7 +393,18 @@
         </select>
       </div>
       <div id="accountingSummary"></div>
-      <div class="notice" style="margin-top:12px">الأرباح المعروضة هي ربح إجمالي بعد تكلفة الأدوية والخصومات، وقبل المصاريف التشغيلية. الأرصدة تقديرية من السجلات الحالية؛ لا تعتبر ميزانية محاسبية نهائية قبل استكمال تسجيل المصاريف والأرصدة الافتتاحية.</div>
+      <div class="notice" style="margin-top:12px">الأرباح المعروضة هي ربح إجمالي بعد تكلفة الأدوية والخصومات، وقبل المصاريف التشغيلية. رصيد الصندوق أدناه يُحسب من المبيعات النقدية وتحصيلات الديون ودفعات الموردين والحركات اليدوية المسجلة. المشتريات المستلمة لا تُخصم تلقائياً من الصندوق لأن الاستلام لا يثبت أن المورد قُبض نقداً.</div>
+      <h3 class="rep-title">💰 الصندوق والمصاريف</h3>
+      <div id="cashSummary" class="stats" style="margin-bottom:12px"></div>
+      <form id="cashTransactionForm" class="form-card" style="margin-bottom:12px">
+        <h3 style="margin-top:0">＋ تسجيل حركة صندوق</h3>
+        <div class="field"><label for="cashType">نوع الحركة</label><select id="cashType" required><option value="expense">مصروف</option><option value="withdrawal">سحب للمالك</option><option value="income">إيراد نقدي آخر</option><option value="opening">الرصيد الافتتاحي (مرة واحدة)</option></select></div>
+        <div class="field"><label for="cashAmount">المبلغ (ل.س جديدة)</label><input id="cashAmount" type="number" min="0.01" step="any" inputmode="decimal" required></div>
+        <div class="field"><label for="cashCategory">التصنيف / البيان</label><input id="cashCategory" maxlength="100" placeholder="مثال: إيجار، رواتب، كهرباء..." required></div>
+        <div class="field"><label for="cashNote">ملاحظات أو رقم سند</label><input id="cashNote" maxlength="180" placeholder="اختياري"></div>
+        <button class="btn" type="submit" style="width:100%;margin-top:10px">حفظ الحركة</button>
+      </form>
+      <div class="form-card" style="margin-bottom:14px"><h3 style="margin-top:0">كشف حركة الصندوق</h3><div class="muted" style="margin-bottom:8px">سجّل الرصيد الافتتاحي الحالي عند بدء استخدام الصندوق؛ الحركات السابقة لتاريخه لن تدخل في رصيد الصندوق. لا يحسب الدين غير المحصل أو قيمة المخزون كنقد.</div><div id="cashLedger"></div></div>
       <h3 class="rep-title">دفتر الحركة المالية</h3>
       <div class="muted" style="margin-bottom:8px">سجل موحد للمبيعات والدفعات والمشتريات والاستلامات.</div>
       <div id="accountingLedger" class="form-card"></div>
@@ -444,7 +455,7 @@
     <section class="page" id="page-backup">
       <div class="section-heading"><h2>النسخ الاحتياطي</h2></div>
       <div class="form-card">
-        <p class="muted">أنشئ نسخة احتياطية من الأدوية والمبيعات وديون الزبائن ودفعاتهم وحسابات الموردين ودفعاتهم واحفظها في مكان آمن. استعادة النسخة تستبدل البيانات الحالية.</p>
+        <p class="muted">أنشئ نسخة احتياطية من الأدوية والمبيعات وديون الزبائن ودفعاتهم وحسابات الموردين ودفعاتهم وحركات الصندوق والمصاريف واحفظها في مكان آمن. استعادة النسخة تستبدل البيانات الحالية.</p>
         <div class="backup-row">
           <button class="btn" onclick="exportBackup()">تنزيل نسخة احتياطية</button>
           <button class="btn secondary" id="restoreBtn" onclick="if (currentRole !== 'owner') { showToast('استعادة النسخة الاحتياطية متاحة للمالك فقط.'); return; } document.getElementById('backupFile').click()">استعادة نسخة</button>
@@ -608,6 +619,8 @@
     let RECEIPTS_KEY = 'pharmacy_receipts_v1';
     let SUPPLIER_PAYMENTS_KEY = 'pharmacy_supplier_payments_v1';
     let supplierPayments = loadSupplierPayments();
+    let CASH_TRANSACTIONS_KEY = 'pharmacy_cash_transactions_v1';
+    let cashTransactions = loadCashTransactions();
     let sales = loadSales();
     let receipts = loadReceipts();
     // Old single-pharmacy local data is intentionally left untouched; EBLA starts a clean tenant workspace.
@@ -742,6 +755,20 @@
       }
     }
 
+    function loadCashTransactions() {
+      try {
+        const saved = localStorage.getItem(CASH_TRANSACTIONS_KEY);
+        const parsed = saved ? JSON.parse(saved) : [];
+        return Array.isArray(parsed) ? parsed : [];
+      } catch (error) { return []; }
+    }
+
+    function saveCashTransactions() {
+      try { localStorage.setItem(CASH_TRANSACTIONS_KEY, JSON.stringify(cashTransactions)); }
+      catch (error) { showToast('تعذر حفظ نسخة محلية للصندوق؛ ستتم محاولة مزامنتها مع السحابة.'); }
+      return true;
+    }
+
     // Local browser storage is best-effort only. Firestore is the source of truth
     // for each pharmacy, so a full localStorage quota must not block cloud sync.
     function saveSupplierPayments() {
@@ -809,7 +836,7 @@
       if (page === 'inventory') renderInventory();
       if (page === 'home') renderDashboard();
       if (page === 'reports') renderReports();
-      if (page === 'accounting') renderAccounting();
+      if (page === 'accounting') { renderAccounting(); renderCashBox(); }
       if (page === 'debts') renderDebts();
       if (page === 'suppliers') renderSuppliers();
       if (page === 'sell') { renderSell(); setTimeout(() => document.getElementById('sellSearch').focus(), 50); }
@@ -1645,6 +1672,63 @@
       return entries.sort((a, b) => new Date(b.date || 0) - new Date(a.date || 0));
     }
 
+    function cashLedgerEntries(period = 'all') {
+      let start = periodStart(period);
+      const opening = cashTransactions.filter(x => x.type === 'opening').sort((a,b) => new Date(a.date || 0) - new Date(b.date || 0))[0];
+      // الرصيد الافتتاحي هو نقطة بدء الصندوق؛ نتجاهل الحركات التاريخية الأقدم منه حتى لا نكرر احتساب النقد الموجود حالياً.
+      if (opening && new Date(opening.date || 0) > start) start = new Date(opening.date);
+      const entries = [];
+      sales.forEach(sale => {
+        if (sale.paymentMethod === 'credit') {
+          (Array.isArray(sale.payments) ? sale.payments : []).forEach(pay => {
+            const date = pay.date || sale.date;
+            if (new Date(date || 0) >= start && Number(pay.amount) > 0) entries.push({ id: 'cp-' + sale.id + '-' + (pay.id || date), date, direction: 'in', title: 'تحصيل دين زبون', detail: (sale.customerName || 'زبون') + ' · فاتورة ' + String(sale.id).slice(-6), amount: Number(pay.amount) || 0 });
+          });
+        } else if (new Date(sale.date || 0) >= start) {
+          entries.push({ id: 'sale-' + sale.id, date: sale.date, direction: 'in', title: 'مبيعات نقدية', detail: 'فاتورة ' + String(sale.id).slice(-6), amount: Number(sale.total) || 0 });
+        }
+      });
+      supplierPayments.forEach(pay => {
+        if (new Date(pay.date || 0) >= start) entries.push({ id: 'sp-' + pay.id, date: pay.date, direction: 'out', title: 'دفعة لمورد', detail: pay.supplier || '', amount: Number(pay.amount) || 0 });
+      });
+      cashTransactions.forEach(tx => {
+        if (new Date(tx.date || 0) < start) return;
+        const isIn = tx.type === 'opening' || tx.type === 'income';
+        entries.push({ id: 'manual-' + tx.id, date: tx.date, direction: isIn ? 'in' : 'out', title: tx.type === 'opening' ? 'رصيد افتتاحي' : tx.type === 'income' ? 'إيراد نقدي آخر' : tx.type === 'withdrawal' ? 'سحب للمالك' : 'مصروف', detail: [tx.category, tx.note].filter(Boolean).join(' · '), amount: Number(tx.amount) || 0 });
+      });
+      return entries.sort((a,b) => new Date(b.date || 0) - new Date(a.date || 0));
+    }
+
+    function renderCashBox() {
+      const summary = document.getElementById('cashSummary');
+      const ledger = document.getElementById('cashLedger');
+      if (!summary || !ledger) return;
+      const all = cashLedgerEntries('all');
+      const incoming = all.filter(x => x.direction === 'in').reduce((n,x) => n + x.amount, 0);
+      const outgoing = all.filter(x => x.direction === 'out').reduce((n,x) => n + x.amount, 0);
+      const balance = incoming - outgoing;
+      const period = document.getElementById('accountingPeriod')?.value || accountingPeriod;
+      const rows = cashLedgerEntries(period);
+      summary.innerHTML = `
+        <div class="card"><div class="stat-label">رصيد الصندوق الحالي</div><div class="stat-value" style="color:${balance >= 0 ? 'var(--primary)' : 'var(--danger)'}">${money(balance)}</div></div>
+        <div class="card"><div class="stat-label">إجمالي المقبوضات</div><div class="stat-value">${money(incoming)}</div></div>
+        <div class="card"><div class="stat-label">إجمالي المدفوعات</div><div class="stat-value">${money(outgoing)}</div></div>`;
+      ledger.innerHTML = rows.length ? rows.slice(0,150).map(x => `<div class="rep-row"><div style="min-width:0;flex:1"><b>${x.direction === 'in' ? '⬅️' : '➡️'} ${safeText(x.title)}</b><div class="muted">${accountingDateLabel(x.date)} · ${safeText(x.detail || '')}</div></div><div class="rep-val" style="color:${x.direction === 'in' ? 'var(--primary)' : 'var(--danger)'}">${x.direction === 'in' ? '+' : '−'} ${money(x.amount)}</div></div>`).join('') : '<div class="empty">لا توجد حركات صندوق في الفترة المحددة.</div>';
+    }
+
+    document.getElementById('cashTransactionForm')?.addEventListener('submit', function(event) {
+      event.preventDefault();
+      if (!['owner','manager'].includes(currentRole)) { showToast('إدارة الصندوق متاحة للمالك والمدير فقط.'); return; }
+      const type = document.getElementById('cashType').value;
+      const amount = Number(document.getElementById('cashAmount').value);
+      const category = document.getElementById('cashCategory').value.trim();
+      const note = document.getElementById('cashNote').value.trim();
+      if (!Number.isFinite(amount) || amount <= 0 || !category) { showToast('أدخل مبلغاً صحيحاً وبيان الحركة.'); return; }
+      if (type === 'opening' && cashTransactions.some(x => x.type === 'opening')) { showToast('تم تسجيل الرصيد الافتتاحي مسبقاً. لتصحيح الرصيد سجّل حركة تسوية واضحة بدلاً من إضافة افتتاحي ثانٍ.'); return; }
+      cashTransactions.push({ id: crypto.randomUUID ? crypto.randomUUID() : 'cash_' + Date.now() + '_' + Math.random().toString(36).slice(2,8), type, amount, category, note, date: new Date().toISOString(), createdByRole: currentRole });
+      if (saveCashTransactions()) { this.reset(); renderCashBox(); showToast('تم حفظ حركة الصندوق.'); }
+    });
+
     function renderAccounting() {
       const summary = document.getElementById('accountingSummary');
       const ledger = document.getElementById('accountingLedger');
@@ -1687,6 +1771,7 @@
           <div style="min-width:0;flex:1"><b>${icon[e.type] || '•'} ${safeText(e.title)}</b><div class="muted">${accountingDateLabel(e.date)} · ${safeText(e.detail || '')}</div>${e.type === 'sale' && e.balance > 0 ? `<small class="muted">المحصل: ${money(e.collected)} · المتبقي: ${money(e.balance)}</small>` : ''}</div>
           <div class="rep-val">${money(e.amount)}</div>
         </div>`).join('') : '<div class="empty">لا توجد حركات مالية في الفترة المحددة.</div>';
+      renderCashBox();
     }
 
     function setReportTab(tab) { reportTab = tab; renderReports(); }
@@ -1805,7 +1890,7 @@
     }
 
     function exportBackup() {
-      const payload = { app: 'pharmacy-management-system', version: 4, exportedAt: new Date().toISOString(), medicines, sales, receipts, supplierPayments };
+      const payload = { app: 'pharmacy-management-system', version: 5, exportedAt: new Date().toISOString(), medicines, sales, receipts, supplierPayments, cashTransactions };
       const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
@@ -1827,7 +1912,8 @@
             ['الأدوية', medicines.length, data.medicines.length],
             ...(Array.isArray(data.sales) ? [['المبيعات', sales.length, data.sales.length]] : []),
             ...(Array.isArray(data.receipts) ? [['استلام البضاعة', receipts.length, data.receipts.length]] : []),
-            ...(Array.isArray(data.supplierPayments) ? [['دفعات الموردين', supplierPayments.length, data.supplierPayments.length]] : [])
+            ...(Array.isArray(data.supplierPayments) ? [['دفعات الموردين', supplierPayments.length, data.supplierPayments.length]] : []),
+            ...(Array.isArray(data.cashTransactions) ? [['حركات الصندوق', cashTransactions.length, data.cashTransactions.length]] : [])
           ];
           const msg = '⚠️ ستُستبدل البيانات التالية بما في الملف، وما ليس في الملف سيُحذف نهائياً من هذا الجهاز ومن السحابة لكل الأجهزة:\n\n'
             + parts.map(x => '• ' + x[0] + ': الحالي ' + x[1] + ' ← في الملف ' + x[2]).join('\n')
@@ -1838,6 +1924,7 @@
           if (Array.isArray(data.sales)) { sales = data.sales; saveSales(); }
           if (Array.isArray(data.receipts)) { receipts = data.receipts; saveReceipts(); }
           if (Array.isArray(data.supplierPayments)) { supplierPayments = data.supplierPayments; saveSupplierPayments(); }
+          if (Array.isArray(data.cashTransactions)) { cashTransactions = data.cashTransactions; saveCashTransactions(); }
           if (saveMedicines()) showToast('تمت استعادة النسخة الاحتياطية.');
         } catch (error) {
           showToast('ملف النسخة الاحتياطية غير صالح.');
@@ -1927,13 +2014,15 @@ const K = {
   medicines:        { key: STORAGE_KEY,           get: () => medicines,        set: v => { medicines = v; } },
   sales:            { key: SALES_KEY,             get: () => sales,            set: v => { sales = v; } },
   receipts:         { key: RECEIPTS_KEY,          get: () => receipts,         set: v => { receipts = v; } },
-  supplierPayments: { key: SUPPLIER_PAYMENTS_KEY, get: () => supplierPayments, set: v => { supplierPayments = v; } }
+  supplierPayments: { key: SUPPLIER_PAYMENTS_KEY, get: () => supplierPayments, set: v => { supplierPayments = v; } },
+  cashTransactions: { key: CASH_TRANSACTIONS_KEY, get: () => cashTransactions, set: v => { cashTransactions = v; } }
 };
 const kinds = Object.keys(K);
 const cloud = {}, ready = {};
 let unsubs = [], gateTimer = null, catalogUnsub = null;
 let sharedDrugCatalog = [];
 let catalogReady = false;
+let cashCloudUnavailable = false;
 const $ = id => document.getElementById(id);
 
 function tenantCollection(kind) {
@@ -1957,7 +2046,8 @@ function activateTenantStorage(pharmacyId) {
     medicines: 'ebla_' + pharmacyId + '_medicines_v2',
     sales: 'ebla_' + pharmacyId + '_sales_v2',
     receipts: 'ebla_' + pharmacyId + '_receipts_v2',
-    supplierPayments: 'ebla_' + pharmacyId + '_supplierPayments_v2'
+    supplierPayments: 'ebla_' + pharmacyId + '_supplierPayments_v2',
+    cashTransactions: 'ebla_' + pharmacyId + '_cashTransactions_v1'
   };
   const values = {};
   for (const kind of kinds) {
@@ -1973,6 +2063,7 @@ function activateTenantStorage(pharmacyId) {
     K[kind].set(kind === 'medicines' ? normalizeAllMedicineLots(Array.isArray(values[kind]) ? values[kind] : []) : (Array.isArray(values[kind]) ? values[kind] : []));
   }
   for (const kind of kinds) { ready[kind] = false; cloud[kind] = {}; }
+  cashCloudUnavailable = false;
   rerender();
 }
 
@@ -2205,15 +2296,17 @@ async function push(kind) {
     }
     cloud[kind] = next;
   } catch (e) {
-    showToast('تعذر الرفع إلى Firebase: ' + (e.code || e.message || 'خطأ غير معروف'));
+    if (kind === 'cashTransactions') cashCloudUnavailable = true;
+    showToast('تعذر مزامنة ' + (kind === 'cashTransactions' ? 'حركات الصندوق' : 'البيانات') + ' مع Firebase: ' + (e.code || e.message || 'خطأ غير معروف'));
+    if (kind === 'cashTransactions') $('connectionStatus').textContent = '● الصندوق محلي فقط — تحقق من قواعد Firebase';
   }
 }
 
 // الحفظ المحلي اختياري؛ مزامنة Firestore هي المرجع الأساسي لكل صيدلية.
 const wrap = (fn, kind) => { const orig = window[fn]; window[fn] = function () { const ok = orig.apply(this, arguments); if (ok) push(kind); return ok; }; };
-wrap('saveMedicines', 'medicines'); wrap('saveSales', 'sales'); wrap('saveReceipts', 'receipts'); wrap('saveSupplierPayments', 'supplierPayments');
+wrap('saveMedicines', 'medicines'); wrap('saveSales', 'sales'); wrap('saveReceipts', 'receipts'); wrap('saveSupplierPayments', 'supplierPayments'); wrap('saveCashTransactions', 'cashTransactions');
 
-function rerender() { try { renderDashboard(); renderInventory(); renderSell(); renderReports(); renderDebts(); } catch (e) {} }
+function rerender() { try { renderDashboard(); renderInventory(); renderSell(); renderReports(); renderDebts(); renderAccounting(); } catch (e) {} }
 
 function onSnap(kind, snap) {
   const docs = snap.docs.map(d => { const x = d.data(); if (x.id == null) x.id = d.id; return x; });
@@ -2226,7 +2319,8 @@ function onSnap(kind, snap) {
     tenantStorageSet(K[kind].key, JSON.stringify(K[kind].get()));
     rerender();
   }
-  $('connectionStatus').textContent = snap.metadata.fromCache ? '● محلي (بانتظار السحابة)' : '● متزامن';
+  if (kind === 'cashTransactions') cashCloudUnavailable = false;
+  $('connectionStatus').textContent = cashCloudUnavailable ? '● الصندوق محلي فقط — تحقق من قواعد Firebase' : (snap.metadata.fromCache ? '● محلي (بانتظار السحابة)' : '● متزامن');
   checkGate();
 }
 
@@ -2251,7 +2345,16 @@ function startSync() {
   $('gateMsg').textContent = 'جاري مزامنة بيانات ' + activePharmacyName + '…';
   gateTimer = setTimeout(() => { $('gateMsg').textContent = 'المزامنة بطيئة، تأكد من الإنترنت وانتظر قليلاً…'; }, 8000);
   kinds.forEach(kind => unsubs.push(onSnapshot(tenantCollection(kind), s => onSnap(kind, s),
-    e => { $('gateMsg').textContent = e.code === 'permission-denied' ? 'ليس لديك صلاحية لهذه الصيدلية. تحقق من Firestore Rules.' : 'خطأ: ' + e.code; })));
+    e => {
+      if (kind === 'cashTransactions' && e.code === 'permission-denied') {
+        // لا نمنع دخول الصيدلية إذا كانت قواعد المشروع القديمة لا تسمح بعد بمجموعة الصندوق.
+        cashCloudUnavailable = true; ready[kind] = true; cloud[kind] = {};
+        $('connectionStatus').textContent = '● الصندوق محلي فقط — يلزم تحديث قواعد Firebase';
+        checkGate();
+        return;
+      }
+      $('gateMsg').textContent = e.code === 'permission-denied' ? 'ليس لديك صلاحية لهذه الصيدلية. تحقق من Firestore Rules.' : 'خطأ: ' + e.code;
+    })));
 }
 
 async function loadUserWorkspace(user) {
