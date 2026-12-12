@@ -405,6 +405,9 @@
       <div id="accountingSummary"></div>
       <h3 class="rep-title">📊 تقرير الأرباح والخسائر الشهري</h3>
       <div id="monthlyProfitReport" class="form-card" style="margin-bottom:14px"></div>
+      <div class="actions" style="justify-content:flex-end;margin:-4px 0 16px">
+        <button class="btn primary" type="button" onclick="printMonthlyProfitReport()">🖨️ تصدير تقرير الأرباح والخسائر PDF</button>
+      </div>
       <div class="notice" style="margin-top:12px">الربح الإجمالي بعد تكلفة الأدوية والخصومات وقبل المصاريف التشغيلية. المصروف المدفوع يؤثر على الصندوق، أما المصروف المستحق فيؤثر على النتيجة التشغيلية والالتزامات ولا يخصم من الصندوق حتى دفعه. رصيد الصندوق أدناه يُحسب من المبيعات النقدية وتحصيلات الديون ودفعات الموردين والحركات اليدوية المسجلة. المشتريات المستلمة لا تُخصم تلقائياً من الصندوق لأن الاستلام لا يثبت أن المورد قُبض نقداً.</div>
       <h3 class="rep-title">💰 الصندوق والمصاريف</h3>
       <div id="cashSummary" class="stats" style="margin-bottom:12px"></div>
@@ -1903,6 +1906,43 @@
         <h4 style="margin:16px 0 8px">تحليل مصروفات ${safeText(fmtMonth(current))}</h4>
         ${categoryRows}
         <div class="notice" style="margin-top:12px">هذا تقرير إداري تشغيلي مبني على فواتير المبيعات والمصاريف المسجلة. تُحمّل المصروفات على شهر تسجيلها، سواء سُددت أم بقيت مستحقة. لا تُعد مشتريات المخزون مصروفاً فورياً؛ تكلفة البضاعة المباعة تُحسب من تكلفة الأدوية في فواتير البيع. سحوبات المالك لا تدخل ضمن المصروفات أو الربح والخسارة.</div>`;
+    }
+
+    function printMonthlyProfitReport() {
+      const report = document.getElementById('monthlyProfitReport');
+      if (!report || !report.innerHTML.trim()) {
+        showToast('لا يوجد تقرير جاهز للطباعة.');
+        return;
+      }
+      const printWindow = window.open('', '_blank');
+      if (!printWindow) {
+        showToast('اسمح بفتح النوافذ المنبثقة ثم أعد المحاولة.');
+        return;
+      }
+      const pharmacy = String(activePharmacyName || 'صيدليتي');
+      const extractedAt = new Intl.DateTimeFormat('ar-SY', { dateStyle: 'full', timeStyle: 'short' }).format(new Date());
+      const reportHtml = report.innerHTML;
+      const doc = `<!DOCTYPE html>
+<html lang="ar" dir="rtl"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>تقرير الأرباح والخسائر - ${safeText(pharmacy)}</title>
+<style>
+*{box-sizing:border-box}body{margin:0;padding:18px;background:#fff;color:#24343a;font-family:Tahoma,Arial,sans-serif;direction:rtl;font-size:12px;line-height:1.65}
+.print-head{border-bottom:3px solid #087f75;padding:0 0 12px;margin-bottom:16px}.print-head h1{font-size:21px;margin:0 0 4px;color:#087f75}.print-head h2{font-size:16px;margin:0 0 5px}.print-meta{color:#657579;font-size:11px;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:12px}.card{border:1px solid #dfe8e7;border-radius:8px;padding:10px;box-shadow:none;break-inside:avoid}.stat-label{font-size:11px;color:#607176;margin-bottom:5px}.stat-value{font-size:15px;font-weight:bold;color:#087f75;overflow-wrap:anywhere}.muted{color:#68777b;font-size:10px}.cash-table-wrap{width:100%;overflow:visible;border:1px solid #dfe8e7;border-radius:7px}.cash-table{width:100%;min-width:0;border-collapse:collapse;font-size:10px;text-align:right}.cash-table th{background:#edf4f3;color:#34484b;padding:7px 5px;border:1px solid #dfe8e7}.cash-table td{padding:7px 5px;border:1px solid #e3e9e8}.rep-row{display:flex;justify-content:space-between;gap:12px;padding:7px 2px;border-bottom:1px solid #e5ebea}.notice{background:#f5f8f8;border:1px solid #e1e9e8;border-radius:7px;padding:9px;margin-top:12px;font-size:10px;color:#536469}h4{font-size:13px;margin:15px 0 7px;break-after:avoid}
+@page{size:A4 portrait;margin:12mm}
+@media print{body{padding:0;-webkit-print-color-adjust:exact;print-color-adjust:exact}.card,.cash-table-wrap,.notice{break-inside:avoid}h4{break-after:avoid}}
+@media(max-width:520px){body{padding:10px}.stats{grid-template-columns:repeat(2,minmax(0,1fr))}.cash-table{font-size:8px}.cash-table th,.cash-table td{padding:5px 3px}}
+</style></head><body>
+<header class="print-head"><h1>EBLA · إيبلا</h1><h2>تقرير الأرباح والخسائر الشهري</h2><div class="print-meta"><span>الصيدلية: ${safeText(pharmacy)}</span><span>تاريخ استخراج التقرير: ${safeText(extractedAt)}</span></div></header>
+<main>${reportHtml}</main>
+<footer style="border-top:1px solid #dfe8e7;margin-top:18px;padding-top:8px;color:#718084;font-size:9px;text-align:center">تم إنشاء هذا التقرير من نظام EBLA لإدارة الصيدلية</footer>
+</body></html>`;
+      printWindow.document.open();
+      printWindow.document.write(doc);
+      printWindow.document.close();
+      printWindow.onload = () => setTimeout(() => {
+        try { printWindow.focus(); printWindow.print(); } catch (e) {}
+      }, 350);
     }
 
     function setReportTab(tab) { reportTab = tab; renderReports(); }
