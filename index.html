@@ -72,6 +72,16 @@
       .login-intro h1 { font-size:21px; }
       .auth-bottom { bottom:14px; }
     }
+    .cash-table-wrap{width:100%;overflow-x:auto;border:1px solid var(--line);border-radius:12px;background:var(--white)}
+    .cash-table{width:100%;min-width:680px;border-collapse:collapse;font-size:12px;text-align:right}
+    .cash-table th{background:#f4f8f8;color:#52666a;font-weight:700;white-space:nowrap;padding:12px 10px;border-bottom:1px solid var(--line)}
+    .cash-table td{padding:11px 10px;border-bottom:1px solid var(--line);vertical-align:middle}
+    .cash-table tbody tr:last-child td{border-bottom:0}
+    .cash-table .cash-in{color:var(--primary);font-weight:700;white-space:nowrap}
+    .cash-table .cash-out{color:var(--danger);font-weight:700;white-space:nowrap}
+    .cash-table .cash-balance{font-weight:800;white-space:nowrap}
+    .cash-table .cash-brought{background:#f8fbfb}
+    .cash-date{white-space:nowrap;color:var(--muted)}
     body {
       margin: 0; background: var(--bg); color: var(--ink);
       font-family: Tahoma, Arial, sans-serif; padding-bottom: 82px;
@@ -393,6 +403,8 @@
         </select>
       </div>
       <div id="accountingSummary"></div>
+      <h3 class="rep-title">📊 تقرير الأرباح والخسائر الشهري</h3>
+      <div id="monthlyProfitReport" class="form-card" style="margin-bottom:14px"></div>
       <div class="notice" style="margin-top:12px">الربح الإجمالي بعد تكلفة الأدوية والخصومات وقبل المصاريف التشغيلية. المصروف المدفوع يؤثر على الصندوق، أما المصروف المستحق فيؤثر على النتيجة التشغيلية والالتزامات ولا يخصم من الصندوق حتى دفعه. رصيد الصندوق أدناه يُحسب من المبيعات النقدية وتحصيلات الديون ودفعات الموردين والحركات اليدوية المسجلة. المشتريات المستلمة لا تُخصم تلقائياً من الصندوق لأن الاستلام لا يثبت أن المورد قُبض نقداً.</div>
       <h3 class="rep-title">💰 الصندوق والمصاريف</h3>
       <div id="cashSummary" class="stats" style="margin-bottom:12px"></div>
@@ -1721,19 +1733,24 @@
       const ledger = document.getElementById('cashLedger');
       const payables = document.getElementById('cashPayables');
       if (!summary || !ledger) return;
-      const all = cashLedgerEntries('all');
+      const all = cashLedgerEntries('all').sort((a,b) => new Date(a.date || 0) - new Date(b.date || 0) || String(a.id).localeCompare(String(b.id)));
       const incoming = all.filter(x => x.direction === 'in').reduce((n,x) => n + x.amount, 0);
       const outgoing = all.filter(x => x.direction === 'out').reduce((n,x) => n + x.amount, 0);
       const balance = incoming - outgoing;
       const unpaidExpenses = cashTransactions.filter(x => x.type === 'expense' && x.paymentStatus === 'unpaid').reduce((n,x) => n + (Number(x.amount) || 0), 0);
       const period = document.getElementById('accountingPeriod')?.value || accountingPeriod;
-      const rows = cashLedgerEntries(period);
+      const from = periodStart(period);
+      const broughtForward = period === 'all' ? 0 : all.filter(x => new Date(x.date || 0) < from).reduce((n,x) => n + (x.direction === 'in' ? x.amount : -x.amount), 0);
+      const rows = all.filter(x => new Date(x.date || 0) >= from);
+      const moneyCell = value => `<span style="white-space:nowrap">${money(value)}</span>`;
+      const broughtRow = period !== 'all' ? `<tr class="cash-brought"><td colspan="4"><b>الرصيد المرحّل قبل الفترة</b></td><td class="cash-balance">${moneyCell(broughtForward)}</td></tr>` : '';
+      const movementRows = rows.map(x => `<tr><td><span class="cash-date">${accountingDateLabel(x.date)}</span></td><td><b>${safeText(x.title)}</b><div class="muted">${safeText(x.detail || '')}</div></td><td class="cash-in">${x.direction === 'in' ? moneyCell(x.amount) : '—'}</td><td class="cash-out">${x.direction === 'out' ? moneyCell(x.amount) : '—'}</td><td class="cash-balance">${moneyCell(x.balanceAfter)}</td></tr>`).join('');
       summary.innerHTML = `
         <div class="card"><div class="stat-label">رصيد الصندوق الحالي</div><div class="stat-value" style="color:${balance >= 0 ? 'var(--primary)' : 'var(--danger)'}">${money(balance)}</div></div>
         <div class="card"><div class="stat-label">إجمالي المقبوضات</div><div class="stat-value">${money(incoming)}</div></div>
         <div class="card"><div class="stat-label">إجمالي المدفوعات</div><div class="stat-value">${money(outgoing)}</div></div>
         <div class="card"><div class="stat-label">مصروفات مستحقة غير مدفوعة</div><div class="stat-value" style="color:var(--warning)">${money(unpaidExpenses)}</div></div>`;
-      ledger.innerHTML = rows.length ? `<div class="muted" style="padding:4px 0 10px">يعرض الكشف أحدث 150 حركة، والرصيد التراكمي محسوب من الرصيد الافتتاحي حتى كل حركة.</div>` + rows.slice(0,150).map(x => `<div class="rep-row"><div style="min-width:0;flex:1"><b>${x.direction === 'in' ? '⬅️' : '➡️'} ${safeText(x.title)}</b><div class="muted">${accountingDateLabel(x.date)} · ${safeText(x.detail || '')}</div><div class="muted" style="margin-top:3px">الرصيد بعد الحركة: <b style="color:${x.balanceAfter >= 0 ? 'var(--primary)' : 'var(--danger)'}">${money(x.balanceAfter)}</b></div></div><div style="text-align:left"><div class="rep-val" style="color:${x.direction === 'in' ? 'var(--primary)' : 'var(--danger)'}">${x.direction === 'in' ? '+' : '−'} ${money(x.amount)}</div><div class="muted">${x.direction === 'in' ? 'مقبوض' : 'مدفوع'}</div></div></div>`).join('') : '<div class="empty">لا توجد حركات صندوق في الفترة المحددة.</div>';
+      ledger.innerHTML = rows.length || period !== 'all' ? `<div class="cash-table-wrap"><table class="cash-table"><thead><tr><th>التاريخ</th><th>بيان الحركة</th><th>مقبوضات</th><th>مدفوعات</th><th>الرصيد بعد الحركة</th></tr></thead><tbody>${broughtRow}${movementRows}</tbody></table></div><div class="muted" style="margin-top:8px">الحركات مرتبة من الأقدم إلى الأحدث. الرصيد بعد كل حركة تراكمي، ويشمل الرصيد المرحّل من الفترات السابقة.</div>` : '<div class="empty">لا توجد حركات صندوق في الفترة المحددة.</div>';
       if (payables) {
         const due = cashTransactions.filter(x => x.type === 'expense' && x.paymentStatus === 'unpaid').sort((a,b) => new Date(a.date || 0) - new Date(b.date || 0));
         payables.innerHTML = due.length ? due.map(x => `<div class="rep-row"><div style="min-width:0;flex:1"><b>${safeText(x.category || 'مصروف مستحق')}</b><div class="muted">${accountingDateLabel(x.date)} · ${safeText(x.note || 'غير مدفوع')}</div></div><div style="text-align:left"><div class="rep-val bad">${money(x.amount)}</div><button class="btn small" style="margin-top:6px" onclick="settleAccruedExpense('${String(x.id).replace(/'/g, '')}')">تسديد الآن</button></div></div>`).join('') : '<div class="empty">لا توجد مصاريف مستحقة غير مدفوعة.</div>';
@@ -1820,6 +1837,72 @@
           <div class="rep-val">${money(e.amount)}</div>
         </div>`).join('') : '<div class="empty">لا توجد حركات مالية في الفترة المحددة.</div>';
       renderCashBox();
+      renderMonthlyProfitReport();
+    }
+
+    function monthlyProfitData(year, monthIndex) {
+      const start = new Date(year, monthIndex, 1, 0, 0, 0, 0);
+      const end = new Date(year, monthIndex + 1, 1, 0, 0, 0, 0);
+      const inMonth = value => {
+        const d = new Date(value || 0);
+        return Number.isFinite(d.getTime()) && d >= start && d < end;
+      };
+      const monthSales = sales.filter(x => inMonth(x.date));
+      const revenue = monthSales.reduce((n, x) => n + (Number(x.total) || 0), 0);
+      const cost = monthSales.reduce((n, x) => n + (x.items || []).reduce((a, item) => a + (Number(item.cost) || 0) * (Number(item.qty) || 0), 0), 0);
+      const grossProfit = monthSales.reduce((n, x) => n + (Number.isFinite(Number(x.profit)) ? Number(x.profit) : (Number(x.total) || 0) - (x.items || []).reduce((a, item) => a + (Number(item.cost) || 0) * (Number(item.qty) || 0), 0)), 0);
+      const monthExpenses = cashTransactions.filter(x => x.type === 'expense' && inMonth(x.date));
+      const paidExpenses = monthExpenses.filter(x => x.paymentStatus !== 'unpaid').reduce((n, x) => n + (Number(x.amount) || 0), 0);
+      const accruedExpenses = monthExpenses.filter(x => x.paymentStatus === 'unpaid').reduce((n, x) => n + (Number(x.amount) || 0), 0);
+      const expenseTotal = paidExpenses + accruedExpenses;
+      const byCategory = {};
+      monthExpenses.forEach(x => {
+        const key = String(x.category || 'مصروفات أخرى').trim() || 'مصروفات أخرى';
+        byCategory[key] = (byCategory[key] || 0) + (Number(x.amount) || 0);
+      });
+      return { year, monthIndex, start, revenue, cost, grossProfit, paidExpenses, accruedExpenses, expenseTotal, net: grossProfit - expenseTotal, salesCount: monthSales.length, byCategory };
+    }
+
+    function renderMonthlyProfitReport() {
+      const host = document.getElementById('monthlyProfitReport');
+      if (!host) return;
+      const now = new Date();
+      const months = [];
+      for (let i = 5; i >= 0; i--) months.push(monthlyProfitData(now.getFullYear(), now.getMonth() - i));
+      const current = months[months.length - 1];
+      const previous = months[months.length - 2];
+      const fmtMonth = d => new Intl.DateTimeFormat('ar-SY', { month: 'long', year: 'numeric' }).format(d.start);
+      const change = (a, b) => {
+        if (!b) return '—';
+        if (b === 0) return a === 0 ? '0%' : 'جديد';
+        const pct = ((a - b) / Math.abs(b)) * 100;
+        return (pct > 0 ? '+' : '') + pct.toFixed(1) + '%';
+      };
+      const max = Math.max(1, ...months.map(x => Math.abs(x.net)));
+      const rows = months.slice().reverse().map(x => `
+        <tr>
+          <td><b>${safeText(fmtMonth(x))}</b></td>
+          <td>${money(x.revenue)}</td><td>${money(x.cost)}</td>
+          <td>${money(x.grossProfit)}</td><td>${money(x.expenseTotal)}</td>
+          <td style="font-weight:800;color:${x.net >= 0 ? 'var(--primary)' : 'var(--danger)'}">${money(x.net)}</td>
+        </tr>`).join('');
+      const categories = Object.entries(current.byCategory).sort((a,b) => b[1]-a[1]);
+      const categoryRows = categories.length ? categories.map(([name, amount]) => `<div class="rep-row"><span>${safeText(name)}</span><b>${money(amount)}</b></div>`).join('') : '<div class="empty">لا توجد مصروفات مسجلة لهذا الشهر.</div>';
+      const delta = current.net - previous.net;
+      host.innerHTML = `
+        <div class="stats" style="margin-bottom:12px">
+          <div class="card"><div class="stat-label">صافي النتيجة هذا الشهر</div><div class="stat-value" style="color:${current.net >= 0 ? 'var(--primary)' : 'var(--danger)'}">${money(current.net)}</div><div class="muted">مقارنة بالشهر السابق: ${change(current.net, previous.net)}</div></div>
+          <div class="card"><div class="stat-label">إيرادات المبيعات</div><div class="stat-value">${money(current.revenue)}</div><div class="muted">${number(current.salesCount)} فاتورة</div></div>
+          <div class="card"><div class="stat-label">الربح الإجمالي</div><div class="stat-value">${money(current.grossProfit)}</div><div class="muted">بعد تكلفة الأدوية والخصومات</div></div>
+          <div class="card"><div class="stat-label">إجمالي المصروفات</div><div class="stat-value">${money(current.expenseTotal)}</div><div class="muted">مدفوعة ${money(current.paidExpenses)} · مستحقة ${money(current.accruedExpenses)}</div></div>
+        </div>
+        <h4 style="margin:12px 0 8px">مقارنة آخر 6 أشهر</h4>
+        <div class="cash-table-wrap"><table class="cash-table"><thead><tr><th>الشهر</th><th>المبيعات</th><th>تكلفة المبيع</th><th>الربح الإجمالي</th><th>المصروفات</th><th>الصافي التشغيلي</th></tr></thead><tbody>${rows}</tbody></table></div>
+        <h4 style="margin:16px 0 8px">اتجاه النتيجة التشغيلية</h4>
+        <div style="display:grid;gap:9px">${months.map(x => `<div style="display:grid;grid-template-columns:92px 1fr 105px;gap:8px;align-items:center;font-size:12px"><span>${safeText(fmtMonth(x))}</span><div style="height:12px;background:var(--line);border-radius:8px;overflow:hidden"><div style="height:100%;width:${Math.max(2, Math.abs(x.net)/max*100)}%;background:${x.net >= 0 ? 'var(--primary)' : 'var(--danger)'};border-radius:8px"></div></div><b style="text-align:left;color:${x.net >= 0 ? 'var(--primary)' : 'var(--danger)'}">${money(x.net)}</b></div>`).join('')}</div>
+        <h4 style="margin:16px 0 8px">تحليل مصروفات ${safeText(fmtMonth(current))}</h4>
+        ${categoryRows}
+        <div class="notice" style="margin-top:12px">هذا تقرير إداري تشغيلي مبني على فواتير المبيعات والمصاريف المسجلة. تُحمّل المصروفات على شهر تسجيلها، سواء سُددت أم بقيت مستحقة. لا تُعد مشتريات المخزون مصروفاً فورياً؛ تكلفة البضاعة المباعة تُحسب من تكلفة الأدوية في فواتير البيع. سحوبات المالك لا تدخل ضمن المصروفات أو الربح والخسارة.</div>`;
     }
 
     function setReportTab(tab) { reportTab = tab; renderReports(); }
