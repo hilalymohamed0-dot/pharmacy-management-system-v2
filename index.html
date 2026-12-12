@@ -384,6 +384,28 @@
       <div class="card" id="salesList"></div>
     </section>
 
+    <section class="page" id="page-accounting">
+      <div class="section-heading"><div><h2>المركز المالي</h2><div class="muted">قراءة الوضع المالي للصيدلية من العمليات المسجلة</div></div><span class="tag">للمدير والمالك</span></div>
+      <div class="form-card" style="margin-bottom:12px">
+        <label for="accountingPeriod">فترة تحليل المبيعات والأرباح</label>
+        <select id="accountingPeriod" onchange="renderAccounting()">
+          <option value="today">اليوم</option><option value="week">آخر 7 أيام</option><option value="month" selected>آخر 30 يوماً</option><option value="all">كل الفترات</option>
+        </select>
+      </div>
+      <div id="accountingSummary"></div>
+      <div class="notice" style="margin-top:12px">الأرباح المعروضة هي ربح إجمالي بعد تكلفة الأدوية والخصومات، وقبل المصاريف التشغيلية. الأرصدة تقديرية من السجلات الحالية؛ لا تعتبر ميزانية محاسبية نهائية قبل استكمال تسجيل المصاريف والأرصدة الافتتاحية.</div>
+      <h3 class="rep-title">دفتر الحركة المالية</h3>
+      <div class="muted" style="margin-bottom:8px">سجل موحد للمبيعات والدفعات والمشتريات والاستلامات.</div>
+      <div id="accountingLedger" class="form-card"></div>
+      <h3 class="rep-title">الحسابات التي سنستكملها</h3>
+      <div class="form-card">
+        <div class="rep-row"><span>الصندوق الافتتاحي وإغلاق الصندوق</span><span class="tag low">المرحلة التالية</span></div>
+        <div class="rep-row"><span>المصاريف والسحوبات</span><span class="tag low">المرحلة التالية</span></div>
+        <div class="rep-row"><span>دليل الحسابات والقيود المزدوجة</span><span class="tag low">المرحلة التالية</span></div>
+        <div class="rep-row"><span>ميزان المراجعة والميزانية العمومية</span><span class="tag low">المرحلة التالية</span></div>
+      </div>
+    </section>
+
     <section class="page" id="page-reports">
       <div class="section-heading"><h2>التقارير</h2></div>
       <div class="rep-chips" id="reportTabs">
@@ -450,6 +472,7 @@
     <button data-page="sell" onclick="showPage('sell')"><span>🛒</span>البيع</button>
     <button data-page="inventory" onclick="showPage('inventory')"><span>💊</span>المخزون</button>
     <button data-page="reports" onclick="showPage('reports')"><span>📊</span>التقارير</button>
+    <button id="accountingNav" data-page="accounting" onclick="showPage('accounting')"><span>💹</span>المحاسبة</button>
     <button data-page="debts" onclick="showPage('debts')"><span>📒</span>الديون</button>
     <button data-page="suppliers" onclick="showPage('suppliers')"><span>🏭</span>الموردون</button>
     <button data-page="backup" onclick="showPage('backup')"><span>🗂️</span>النسخ</button>
@@ -590,6 +613,7 @@
     // Old single-pharmacy local data is intentionally left untouched; EBLA starts a clean tenant workspace.
     let reportTab = 'sales';
     let salesPeriod = 'today';
+    let accountingPeriod = 'month';
     let cart = [];
     let scanTarget = 'form';
     let currentFilter = 'all';
@@ -773,6 +797,10 @@
     }
 
     function showPage(page) {
+      if (page === 'accounting' && !['owner', 'manager'].includes(currentRole)) {
+        showToast('المركز المالي متاح للمالك والمدير فقط.');
+        return;
+      }
       document.querySelectorAll('.page').forEach(el => el.classList.remove('active'));
       document.getElementById('page-' + page).classList.add('active');
       document.querySelectorAll('.bottom-nav button[data-page]').forEach(el => {
@@ -781,6 +809,7 @@
       if (page === 'inventory') renderInventory();
       if (page === 'home') renderDashboard();
       if (page === 'reports') renderReports();
+      if (page === 'accounting') renderAccounting();
       if (page === 'debts') renderDebts();
       if (page === 'suppliers') renderSuppliers();
       if (page === 'sell') { renderSell(); setTimeout(() => document.getElementById('sellSearch').focus(), 50); }
@@ -1578,7 +1607,7 @@
       const amount = Number(document.getElementById('supplierPaymentAmount').value);
       const note = document.getElementById('supplierPaymentNote').value.trim();
       if (!supplier) return showToast('أدخل اسم المورد.');
-      if (!Number.isSafeInteger(amount) || amount <= 0) return showToast('أدخل مبلغ دفعة صحيحاً أكبر من صفر.');
+      if (!Number.isFinite(amount) || amount <= 0) return showToast('أدخل مبلغ دفعة صحيحاً أكبر من صفر.');
       supplierPayments.push({ id: crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random(), supplier, amount, note, date: new Date().toISOString() });
       if (saveSupplierPayments()) {
         closeSupplierPayment();
@@ -1586,6 +1615,79 @@
         showToast('تم تسجيل دفعة المورد بنجاح.');
       }
     });
+
+    function accountingDateLabel(value) {
+      const d = new Date(value);
+      return Number.isNaN(d.getTime()) ? '—' : d.toLocaleString('ar-SY', { dateStyle: 'short', timeStyle: 'short' });
+    }
+
+    function accountingEntries(period) {
+      const start = periodStart(period);
+      const entries = [];
+      sales.forEach(sale => {
+        const saleDate = new Date(sale.date || 0);
+        const isCredit = sale.paymentMethod === 'credit';
+        const paymentRows = Array.isArray(sale.payments) ? sale.payments : [];
+        if (saleDate >= start) {
+          const collectedAtSale = isCredit ? paymentRows.filter(x => new Date(x.date || sale.date) >= start).reduce((n, x) => n + (Number(x.amount) || 0), 0) : Number(sale.total) || 0;
+          entries.push({ date: sale.date, type: 'sale', title: 'فاتورة بيع', detail: (sale.customerName ? 'الزبون: ' + sale.customerName : 'بيع نقدي') + ' · ' + (sale.items || []).map(x => x.name).slice(0, 2).join('، '), amount: Number(sale.total) || 0, collected: collectedAtSale, balance: Number(sale.remaining) || 0 });
+        }
+        if (isCredit && paymentRows.length) paymentRows.forEach(pay => {
+          if (new Date(pay.date || sale.date) >= start) entries.push({ date: pay.date || sale.date, type: 'customer-payment', title: 'تحصيل من زبون', detail: (sale.customerName || 'زبون') + ' · فاتورة ' + String(sale.id).slice(-6), amount: Number(pay.amount) || 0 });
+        });
+      });
+      receipts.forEach(receipt => {
+        if (new Date(receipt.date || 0) >= start) entries.push({ date: receipt.date, type: 'purchase', title: 'استلام بضاعة', detail: (receipt.name || 'أدوية') + ' × ' + number(receipt.qty) + (receipt.supplier ? ' · ' + receipt.supplier : ''), amount: (Number(receipt.qty) || 0) * (Number(receipt.cost) || 0) });
+      });
+      supplierPayments.forEach(payment => {
+        if (new Date(payment.date || 0) >= start) entries.push({ date: payment.date, type: 'supplier-payment', title: 'دفعة لمورد', detail: payment.supplier || '', amount: Number(payment.amount) || 0 });
+      });
+      return entries.sort((a, b) => new Date(b.date || 0) - new Date(a.date || 0));
+    }
+
+    function renderAccounting() {
+      const summary = document.getElementById('accountingSummary');
+      const ledger = document.getElementById('accountingLedger');
+      if (!summary || !ledger) return;
+      if (!['owner', 'manager'].includes(currentRole)) {
+        summary.innerHTML = '<div class="empty">المركز المالي متاح للمالك والمدير فقط.</div>';
+        ledger.innerHTML = '';
+        return;
+      }
+      accountingPeriod = document.getElementById('accountingPeriod')?.value || accountingPeriod;
+      const start = periodStart(accountingPeriod);
+      const periodSales = sales.filter(x => new Date(x.date || 0) >= start);
+      const revenue = periodSales.reduce((n, x) => n + (Number(x.total) || 0), 0);
+      const cost = periodSales.reduce((n, x) => n + (x.items || []).reduce((a, item) => a + (Number(item.cost) || 0) * (Number(item.qty) || 0), 0), 0);
+      const grossProfit = periodSales.reduce((n, x) => n + (Number(x.profit) || 0), 0);
+      const collected = sales.reduce((n, sale) => {
+        if (sale.paymentMethod !== 'credit') return n + (new Date(sale.date || 0) >= start ? (Number(sale.total) || 0) : 0);
+        return n + (Array.isArray(sale.payments) ? sale.payments.filter(pay => new Date(pay.date || sale.date) >= start).reduce((a, pay) => a + (Number(pay.amount) || 0), 0) : 0);
+      }, 0);
+      const receivables = sales.reduce((n, x) => n + (Number(x.remaining) || 0), 0);
+      const purchases = receipts.reduce((n, x) => n + (Number(x.qty) || 0) * (Number(x.cost) || 0), 0);
+      const supplierPaidTotal = supplierPayments.reduce((n, x) => n + (Number(x.amount) || 0), 0);
+      const supplierBalance = purchases - supplierPaidTotal;
+      const inventoryValue = medicines.reduce((n, m) => n + (Array.isArray(m.lots) ? m.lots.reduce((a, lot) => a + (Number(lot.qty) || 0) * (Number(lot.cost) || 0), 0) : (Number(m.quantity) || 0) * (Number(m.purchasePrice) || 0)), 0);
+      summary.innerHTML = `
+        <div class="stats">
+          <div class="card"><div class="stat-label">إيرادات المبيعات للفترة</div><div class="stat-value">${money(revenue)}</div></div>
+          <div class="card"><div class="stat-label">تكلفة الأدوية المباعة</div><div class="stat-value">${money(cost)}</div></div>
+          <div class="card"><div class="stat-label">الربح الإجمالي قبل المصاريف</div><div class="stat-value" style="color:${grossProfit >= 0 ? 'var(--primary)' : 'var(--danger)'}">${money(grossProfit)}</div></div>
+          <div class="card"><div class="stat-label">المبالغ المحصلة من المبيعات</div><div class="stat-value">${money(collected)}</div></div>
+          <div class="card"><div class="stat-label">ديون الزبائن المتبقية</div><div class="stat-value">${money(receivables)}</div></div>
+          <div class="card"><div class="stat-label">قيمة المخزون بسعر التكلفة</div><div class="stat-value">${money(inventoryValue)}</div></div>
+          <div class="card"><div class="stat-label">إجمالي المشتريات المسجلة</div><div class="stat-value">${money(purchases)}</div></div>
+          <div class="card"><div class="stat-label">المتبقي للموردين (تقديري)</div><div class="stat-value">${money(supplierBalance)}</div></div>
+        </div>`;
+      const entries = accountingEntries(accountingPeriod);
+      const icon = { sale: '🧾', 'customer-payment': '⬅️', purchase: '📦', 'supplier-payment': '➡️' };
+      ledger.innerHTML = entries.length ? entries.slice(0, 100).map(e => `
+        <div class="rep-row">
+          <div style="min-width:0;flex:1"><b>${icon[e.type] || '•'} ${safeText(e.title)}</b><div class="muted">${accountingDateLabel(e.date)} · ${safeText(e.detail || '')}</div>${e.type === 'sale' && e.balance > 0 ? `<small class="muted">المحصل: ${money(e.collected)} · المتبقي: ${money(e.balance)}</small>` : ''}</div>
+          <div class="rep-val">${money(e.amount)}</div>
+        </div>`).join('') : '<div class="empty">لا توجد حركات مالية في الفترة المحددة.</div>';
+    }
 
     function setReportTab(tab) { reportTab = tab; renderReports(); }
     function setSalesPeriod(p) { salesPeriod = p; renderReports(); }
@@ -2133,6 +2235,8 @@ function checkGate() {
     clearTimeout(gateTimer);
     $('gateMsg').textContent = 'الصيدلية: ' + activePharmacyName + ' · الصلاحية: ' + currentRole;
     $('authGate').style.display = 'none';
+    const accountingNav = $('accountingNav');
+    if (accountingNav) accountingNav.style.display = currentRole === 'employee' ? 'none' : '';
     const g = $('greetLine');
     if (g) {
       const h = new Date().getHours();
