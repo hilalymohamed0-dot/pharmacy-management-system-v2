@@ -393,18 +393,19 @@
         </select>
       </div>
       <div id="accountingSummary"></div>
-      <div class="notice" style="margin-top:12px">الأرباح المعروضة هي ربح إجمالي بعد تكلفة الأدوية والخصومات، وقبل المصاريف التشغيلية. رصيد الصندوق أدناه يُحسب من المبيعات النقدية وتحصيلات الديون ودفعات الموردين والحركات اليدوية المسجلة. المشتريات المستلمة لا تُخصم تلقائياً من الصندوق لأن الاستلام لا يثبت أن المورد قُبض نقداً.</div>
+      <div class="notice" style="margin-top:12px">الربح الإجمالي بعد تكلفة الأدوية والخصومات وقبل المصاريف التشغيلية. المصروف المدفوع يؤثر على الصندوق، أما المصروف المستحق فيؤثر على النتيجة التشغيلية والالتزامات ولا يخصم من الصندوق حتى دفعه. رصيد الصندوق أدناه يُحسب من المبيعات النقدية وتحصيلات الديون ودفعات الموردين والحركات اليدوية المسجلة. المشتريات المستلمة لا تُخصم تلقائياً من الصندوق لأن الاستلام لا يثبت أن المورد قُبض نقداً.</div>
       <h3 class="rep-title">💰 الصندوق والمصاريف</h3>
       <div id="cashSummary" class="stats" style="margin-bottom:12px"></div>
       <form id="cashTransactionForm" class="form-card" style="margin-bottom:12px">
         <h3 style="margin-top:0">＋ تسجيل حركة صندوق</h3>
         <div class="field"><label for="cashType">نوع الحركة</label><select id="cashType" required><option value="expense">مصروف</option><option value="withdrawal">سحب للمالك</option><option value="income">إيراد نقدي آخر</option><option value="opening">الرصيد الافتتاحي (مرة واحدة)</option></select></div>
         <div class="field"><label for="cashAmount">المبلغ (ل.س جديدة)</label><input id="cashAmount" type="number" min="0.01" step="any" inputmode="decimal" required></div>
+        <div class="field" id="expensePaymentField" style="display:none"><label for="expensePaymentStatus">طريقة تسجيل المصروف</label><select id="expensePaymentStatus"><option value="paid">مدفوع فوراً من الصندوق</option><option value="unpaid">مستحق غير مدفوع</option></select></div>
         <div class="field"><label for="cashCategory">التصنيف / البيان</label><input id="cashCategory" maxlength="100" placeholder="مثال: إيجار، رواتب، كهرباء..." required></div>
         <div class="field"><label for="cashNote">ملاحظات أو رقم سند</label><input id="cashNote" maxlength="180" placeholder="اختياري"></div>
         <button class="btn" type="submit" style="width:100%;margin-top:10px">حفظ الحركة</button>
       </form>
-      <div class="form-card" style="margin-bottom:14px"><h3 style="margin-top:0">كشف حركة الصندوق</h3><div class="muted" style="margin-bottom:8px">سجّل الرصيد الافتتاحي الحالي عند بدء استخدام الصندوق؛ الحركات السابقة لتاريخه لن تدخل في رصيد الصندوق. لا يحسب الدين غير المحصل أو قيمة المخزون كنقد.</div><div id="cashLedger"></div></div>
+      <div class="form-card" style="margin-bottom:14px"><h3 style="margin-top:0">كشف حركة الصندوق</h3><div class="muted" style="margin-bottom:8px">سجّل الرصيد الافتتاحي الحالي عند بدء استخدام الصندوق؛ الحركات السابقة لتاريخه لن تدخل في رصيد الصندوق. لا يحسب الدين غير المحصل أو قيمة المخزون كنقد.</div><div id="cashLedger"></div><h4 style="margin:16px 0 8px">المصاريف المستحقة</h4><div id="cashPayables"></div></div>
       <h3 class="rep-title">دفتر الحركة المالية</h3>
       <div class="muted" style="margin-bottom:8px">سجل موحد للمبيعات والدفعات والمشتريات والاستلامات.</div>
       <div id="accountingLedger" class="form-card"></div>
@@ -1669,6 +1670,9 @@
       supplierPayments.forEach(payment => {
         if (new Date(payment.date || 0) >= start) entries.push({ date: payment.date, type: 'supplier-payment', title: 'دفعة لمورد', detail: payment.supplier || '', amount: Number(payment.amount) || 0 });
       });
+      cashTransactions.forEach(tx => {
+        if (tx.type === 'expense' && new Date(tx.date || 0) >= start) entries.push({ date: tx.date, type: 'expense', title: tx.paymentStatus === 'unpaid' ? 'مصروف مستحق غير مدفوع' : 'مصروف مدفوع', detail: [tx.category, tx.note].filter(Boolean).join(' · '), amount: Number(tx.amount) || 0 });
+      });
       return entries.sort((a, b) => new Date(b.date || 0) - new Date(a.date || 0));
     }
 
@@ -1692,9 +1696,12 @@
         if (new Date(pay.date || 0) >= start) entries.push({ id: 'sp-' + pay.id, date: pay.date, direction: 'out', title: 'دفعة لمورد', detail: pay.supplier || '', amount: Number(pay.amount) || 0 });
       });
       cashTransactions.forEach(tx => {
-        if (new Date(tx.date || 0) < start) return;
+        // تاريخ خروج المصروف المستحق من الصندوق هو تاريخ تسديده، لا تاريخ تسجيل الاستحقاق.
+        if (tx.type === 'expense' && tx.paymentStatus === 'unpaid') return;
+        const cashDate = tx.type === 'expense' && tx.paidAt ? tx.paidAt : tx.date;
+        if (new Date(cashDate || 0) < start) return;
         const isIn = tx.type === 'opening' || tx.type === 'income';
-        entries.push({ id: 'manual-' + tx.id, date: tx.date, direction: isIn ? 'in' : 'out', title: tx.type === 'opening' ? 'رصيد افتتاحي' : tx.type === 'income' ? 'إيراد نقدي آخر' : tx.type === 'withdrawal' ? 'سحب للمالك' : 'مصروف', detail: [tx.category, tx.note].filter(Boolean).join(' · '), amount: Number(tx.amount) || 0 });
+        entries.push({ id: 'manual-' + tx.id, date: cashDate, direction: isIn ? 'in' : 'out', title: tx.type === 'opening' ? 'رصيد افتتاحي' : tx.type === 'income' ? 'إيراد نقدي آخر' : tx.type === 'withdrawal' ? 'سحب للمالك' : 'تسديد مصروف مستحق', detail: [tx.category, tx.note].filter(Boolean).join(' · '), amount: Number(tx.amount) || 0 });
       });
       return entries.sort((a,b) => new Date(b.date || 0) - new Date(a.date || 0));
     }
@@ -1702,19 +1709,42 @@
     function renderCashBox() {
       const summary = document.getElementById('cashSummary');
       const ledger = document.getElementById('cashLedger');
+      const payables = document.getElementById('cashPayables');
       if (!summary || !ledger) return;
       const all = cashLedgerEntries('all');
       const incoming = all.filter(x => x.direction === 'in').reduce((n,x) => n + x.amount, 0);
       const outgoing = all.filter(x => x.direction === 'out').reduce((n,x) => n + x.amount, 0);
       const balance = incoming - outgoing;
+      const unpaidExpenses = cashTransactions.filter(x => x.type === 'expense' && x.paymentStatus === 'unpaid').reduce((n,x) => n + (Number(x.amount) || 0), 0);
       const period = document.getElementById('accountingPeriod')?.value || accountingPeriod;
       const rows = cashLedgerEntries(period);
       summary.innerHTML = `
         <div class="card"><div class="stat-label">رصيد الصندوق الحالي</div><div class="stat-value" style="color:${balance >= 0 ? 'var(--primary)' : 'var(--danger)'}">${money(balance)}</div></div>
         <div class="card"><div class="stat-label">إجمالي المقبوضات</div><div class="stat-value">${money(incoming)}</div></div>
-        <div class="card"><div class="stat-label">إجمالي المدفوعات</div><div class="stat-value">${money(outgoing)}</div></div>`;
+        <div class="card"><div class="stat-label">إجمالي المدفوعات</div><div class="stat-value">${money(outgoing)}</div></div>
+        <div class="card"><div class="stat-label">مصروفات مستحقة غير مدفوعة</div><div class="stat-value" style="color:var(--warning)">${money(unpaidExpenses)}</div></div>`;
       ledger.innerHTML = rows.length ? rows.slice(0,150).map(x => `<div class="rep-row"><div style="min-width:0;flex:1"><b>${x.direction === 'in' ? '⬅️' : '➡️'} ${safeText(x.title)}</b><div class="muted">${accountingDateLabel(x.date)} · ${safeText(x.detail || '')}</div></div><div class="rep-val" style="color:${x.direction === 'in' ? 'var(--primary)' : 'var(--danger)'}">${x.direction === 'in' ? '+' : '−'} ${money(x.amount)}</div></div>`).join('') : '<div class="empty">لا توجد حركات صندوق في الفترة المحددة.</div>';
+      if (payables) {
+        const due = cashTransactions.filter(x => x.type === 'expense' && x.paymentStatus === 'unpaid').sort((a,b) => new Date(a.date || 0) - new Date(b.date || 0));
+        payables.innerHTML = due.length ? due.map(x => `<div class="rep-row"><div style="min-width:0;flex:1"><b>${safeText(x.category || 'مصروف مستحق')}</b><div class="muted">${accountingDateLabel(x.date)} · ${safeText(x.note || 'غير مدفوع')}</div></div><div style="text-align:left"><div class="rep-val bad">${money(x.amount)}</div><button class="btn small" style="margin-top:6px" onclick="settleAccruedExpense('${String(x.id).replace(/'/g, '')}')">تسديد الآن</button></div></div>`).join('') : '<div class="empty">لا توجد مصاريف مستحقة غير مدفوعة.</div>';
+      }
     }
+
+    function settleAccruedExpense(id) {
+      if (!['owner','manager'].includes(currentRole)) { showToast('تسديد المصاريف المستحقة متاح للمالك والمدير فقط.'); return; }
+      const item = cashTransactions.find(x => x.id === id && x.type === 'expense' && x.paymentStatus === 'unpaid');
+      if (!item) { showToast('لم يعد هذا المصروف مستحقاً.'); return; }
+      if (!confirm('تأكيد تسديد المصروف: ' + (item.category || '') + ' بقيمة ' + money(item.amount) + '؟')) return;
+      item.paymentStatus = 'paid';
+      item.paidAt = new Date().toISOString();
+      item.settledByRole = currentRole;
+      if (saveCashTransactions()) { renderCashBox(); renderAccounting(); showToast('تم تسديد المصروف وتسجيل خروجه من الصندوق.'); }
+    }
+
+    document.getElementById('cashType')?.addEventListener('change', function() {
+      const field = document.getElementById('expensePaymentField');
+      if (field) field.style.display = this.value === 'expense' ? 'block' : 'none';
+    });
 
     document.getElementById('cashTransactionForm')?.addEventListener('submit', function(event) {
       event.preventDefault();
@@ -1723,10 +1753,11 @@
       const amount = Number(document.getElementById('cashAmount').value);
       const category = document.getElementById('cashCategory').value.trim();
       const note = document.getElementById('cashNote').value.trim();
+      const paymentStatus = type === 'expense' ? (document.getElementById('expensePaymentStatus')?.value || 'paid') : '';
       if (!Number.isFinite(amount) || amount <= 0 || !category) { showToast('أدخل مبلغاً صحيحاً وبيان الحركة.'); return; }
       if (type === 'opening' && cashTransactions.some(x => x.type === 'opening')) { showToast('تم تسجيل الرصيد الافتتاحي مسبقاً. لتصحيح الرصيد سجّل حركة تسوية واضحة بدلاً من إضافة افتتاحي ثانٍ.'); return; }
-      cashTransactions.push({ id: crypto.randomUUID ? crypto.randomUUID() : 'cash_' + Date.now() + '_' + Math.random().toString(36).slice(2,8), type, amount, category, note, date: new Date().toISOString(), createdByRole: currentRole });
-      if (saveCashTransactions()) { this.reset(); renderCashBox(); showToast('تم حفظ حركة الصندوق.'); }
+      cashTransactions.push({ id: crypto.randomUUID ? crypto.randomUUID() : 'cash_' + Date.now() + '_' + Math.random().toString(36).slice(2,8), type, amount, category, note, paymentStatus, date: new Date().toISOString(), createdByRole: currentRole });
+      if (saveCashTransactions()) { this.reset(); const paymentField = document.getElementById('expensePaymentField'); if (paymentField) paymentField.style.display = document.getElementById('cashType').value === 'expense' ? 'block' : 'none'; renderCashBox(); showToast('تم حفظ حركة الصندوق.'); }
     });
 
     function renderAccounting() {
@@ -1744,6 +1775,10 @@
       const revenue = periodSales.reduce((n, x) => n + (Number(x.total) || 0), 0);
       const cost = periodSales.reduce((n, x) => n + (x.items || []).reduce((a, item) => a + (Number(item.cost) || 0) * (Number(item.qty) || 0), 0), 0);
       const grossProfit = periodSales.reduce((n, x) => n + (Number(x.profit) || 0), 0);
+      const periodExpenses = cashTransactions.filter(x => x.type === 'expense' && new Date(x.date || 0) >= start);
+      const paidExpenses = periodExpenses.filter(x => x.paymentStatus !== 'unpaid').reduce((n,x) => n + (Number(x.amount) || 0), 0);
+      const accruedExpenses = periodExpenses.filter(x => x.paymentStatus === 'unpaid').reduce((n,x) => n + (Number(x.amount) || 0), 0);
+      const netOperatingResult = grossProfit - paidExpenses - accruedExpenses;
       const collected = sales.reduce((n, sale) => {
         if (sale.paymentMethod !== 'credit') return n + (new Date(sale.date || 0) >= start ? (Number(sale.total) || 0) : 0);
         return n + (Array.isArray(sale.payments) ? sale.payments.filter(pay => new Date(pay.date || sale.date) >= start).reduce((a, pay) => a + (Number(pay.amount) || 0), 0) : 0);
@@ -1758,6 +1793,9 @@
           <div class="card"><div class="stat-label">إيرادات المبيعات للفترة</div><div class="stat-value">${money(revenue)}</div></div>
           <div class="card"><div class="stat-label">تكلفة الأدوية المباعة</div><div class="stat-value">${money(cost)}</div></div>
           <div class="card"><div class="stat-label">الربح الإجمالي قبل المصاريف</div><div class="stat-value" style="color:${grossProfit >= 0 ? 'var(--primary)' : 'var(--danger)'}">${money(grossProfit)}</div></div>
+          <div class="card"><div class="stat-label">المصاريف المدفوعة</div><div class="stat-value">${money(paidExpenses)}</div></div>
+          <div class="card"><div class="stat-label">المصاريف المستحقة غير المدفوعة</div><div class="stat-value" style="color:var(--warning)">${money(accruedExpenses)}</div></div>
+          <div class="card"><div class="stat-label">النتيجة التشغيلية بعد المصاريف</div><div class="stat-value" style="color:${netOperatingResult >= 0 ? 'var(--primary)' : 'var(--danger)'}">${money(netOperatingResult)}</div></div>
           <div class="card"><div class="stat-label">المبالغ المحصلة من المبيعات</div><div class="stat-value">${money(collected)}</div></div>
           <div class="card"><div class="stat-label">ديون الزبائن المتبقية</div><div class="stat-value">${money(receivables)}</div></div>
           <div class="card"><div class="stat-label">قيمة المخزون بسعر التكلفة</div><div class="stat-value">${money(inventoryValue)}</div></div>
