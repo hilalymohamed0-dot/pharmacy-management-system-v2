@@ -324,10 +324,10 @@
       <div class="stats">
         <div class="card"><div class="stat-icon">💊</div><div class="stat-label">عدد أصناف الأدوية</div><div class="stat-value" id="statCount">0</div></div>
         <div class="card"><div class="stat-icon">📦</div><div class="stat-label">إجمالي الوحدات</div><div class="stat-value" id="statUnits">0</div></div>
-        <div class="card"><div class="stat-icon">💰</div><div class="stat-label">قيمة المخزون بسعر الشراء</div><div class="stat-value" id="statValue">0 ل.س</div></div>
+        <div class="card"><div class="stat-icon">💰</div><div class="stat-label">قيمة المخزون بسعر الشراء</div><div class="stat-value" id="statValue">0 ل.س جديدة</div></div>
         <div class="card"><div class="stat-icon">⚠️</div><div class="stat-label">أدوية منخفضة الكمية</div><div class="stat-value" id="statLow">0</div></div>
-        <div class="card"><div class="stat-icon">🛒</div><div class="stat-label">مبيعات اليوم</div><div class="stat-value" id="statSales">0 ل.س</div></div>
-        <div class="card"><div class="stat-icon">📈</div><div class="stat-label">ربح اليوم</div><div class="stat-value" id="statProfit">0 ل.س</div></div>
+        <div class="card"><div class="stat-icon">🛒</div><div class="stat-label">مبيعات اليوم</div><div class="stat-value" id="statSales">0 ل.س جديدة</div></div>
+        <div class="card"><div class="stat-icon">📈</div><div class="stat-label">ربح اليوم</div><div class="stat-value" id="statProfit">0 ل.س جديدة</div></div>
       </div>
       <div class="notice" id="expiryNotice">سيظهر هنا تنبيه الأدوية القريبة من انتهاء الصلاحية.</div>
       <h2 style="font-size:16px;margin:20px 0 10px">الوصول السريع</h2>
@@ -397,7 +397,7 @@
     <section class="page" id="page-debts">
       <div class="section-heading"><div><h2>دفتر ديون الزبائن</h2><div class="muted">الأرصدة والدفعات المسجلة</div></div></div>
       <div class="stats" style="margin-bottom:14px">
-        <div class="card"><div class="stat-label">إجمالي المتبقي</div><div class="stat-value" id="debtTotal">0 ل.س</div></div>
+        <div class="card"><div class="stat-label">إجمالي المتبقي</div><div class="stat-value" id="debtTotal">0 ل.س جديدة</div></div>
         <div class="card"><div class="stat-label">عدد الزبائن المدينين</div><div class="stat-value" id="debtCustomers">0</div></div>
       </div>
       <div class="toolbar"><input id="debtSearch" type="search" placeholder="ابحث باسم الزبون أو الهاتف..." oninput="renderDebts()"></div>
@@ -463,7 +463,7 @@
         <div class="form-grid">
           <div class="field full"><label for="supplierPaymentName">اسم المورد *</label><input id="supplierPaymentName" list="supplierNamesList" required maxlength="100" placeholder="اكتب اسم المورد"></div>
           <datalist id="supplierNamesList"></datalist>
-          <div class="field full"><label for="supplierPaymentAmount">مبلغ الدفعة (ل.س) *</label><input id="supplierPaymentAmount" type="number" min="1" step="1" required inputmode="numeric"></div>
+          <div class="field full"><label for="supplierPaymentAmount">مبلغ الدفعة (ل.س جديدة) *</label><input id="supplierPaymentAmount" type="number" min="1" step="any" required inputmode="decimal"></div>
           <div class="field full"><label for="supplierPaymentNote">ملاحظات / رقم سند الدفع</label><input id="supplierPaymentNote" maxlength="160" placeholder="اختياري"></div>
         </div>
         <div class="form-actions"><button type="button" class="btn light" onclick="closeSupplierPayment()">إلغاء</button><button type="submit" class="btn">حفظ الدفعة</button></div>
@@ -500,8 +500,8 @@
           <div class="field full"><label for="medicineBarcodes">باركودات إضافية (اختياري)</label><input id="medicineBarcodes" maxlength="300" placeholder="باركودات ثانية لنفس الدواء، افصل بينها بفاصلة"></div>
           <div class="field"><label for="medicineCategory">التصنيف</label><input id="medicineCategory" maxlength="60" list="categoryList" autocomplete="off" placeholder="اختر أو اكتب تصنيفاً"><datalist id="categoryList"></datalist></div>
           <div class="field"><label for="medicineSupplier">الشركة / المورد</label><input id="medicineSupplier" maxlength="100" placeholder="اسم الشركة أو المورد"></div>
-          <div class="field"><label for="purchasePrice">سعر الشراء (ل.س) *</label><input id="purchasePrice" type="number" min="0" step="1" required inputmode="decimal"></div>
-          <div class="field"><label for="salePrice">سعر البيع (ل.س) *</label><input id="salePrice" type="number" min="0" step="1" required inputmode="decimal"></div>
+          <div class="field"><label for="purchasePrice">سعر الشراء (ل.س جديدة) *</label><input id="purchasePrice" type="number" min="0" step="any" required inputmode="decimal"></div>
+          <div class="field"><label for="salePrice">سعر البيع (ل.س جديدة) *</label><input id="salePrice" type="number" min="0" step="any" required inputmode="decimal"></div>
           <div class="field"><label for="quantity">الكمية الحالية *</label><input id="quantity" type="number" min="0" step="1" required inputmode="numeric"></div>
           <div class="field"><label for="minQuantity">حد التنبيه عند الكمية</label><input id="minQuantity" type="number" min="0" step="1" value="5" inputmode="numeric"></div>
           <div class="field full"><label for="medicineShelf">📍 موقع الدواء (الرف / الدرج)</label><input id="medicineShelf" type="text" maxlength="40" list="shelfList" autocomplete="off" placeholder="مثال: رف 3 - درج 2"><datalist id="shelfList"></datalist></div>
@@ -531,8 +531,8 @@
         <div class="muted" id="receiveInfo" style="margin-bottom:10px"></div>
         <div class="form-grid">
           <div class="field"><label for="receiveQty">الكمية المستلمة *</label><input id="receiveQty" type="number" min="1" step="1" required inputmode="numeric"></div>
-          <div class="field"><label for="receiveCost">سعر الشراء الجديد (ل.س)</label><input id="receiveCost" type="number" min="0" step="1" inputmode="decimal"></div>
-          <div class="field"><label for="receivePrice">سعر البيع الجديد (ل.س)</label><input id="receivePrice" type="number" min="0" step="1" inputmode="decimal"></div>
+          <div class="field"><label for="receiveCost">سعر الشراء الجديد (ل.س جديدة)</label><input id="receiveCost" type="number" min="0" step="any" inputmode="decimal"></div>
+          <div class="field"><label for="receivePrice">سعر البيع الجديد (ل.س جديدة)</label><input id="receivePrice" type="number" min="0" step="any" inputmode="decimal"></div>
           <div class="field"><label for="receiveExpiry">انتهاء صلاحية الدفعة</label><input id="receiveExpiry" type="date"></div>
           <div class="field full"><label for="receiveSupplier">المورد</label><input id="receiveSupplier" maxlength="100" placeholder="اسم الشركة أو المورد"></div>
         </div>
@@ -548,19 +548,19 @@
     <div class="modal-box">
       <div class="modal-head"><h2>إتمام الفاتورة</h2><button class="icon-btn" onclick="closeCheckout()">✕</button></div>
       <div class="card" style="margin-bottom:12px">
-        <div class="muted">المجموع قبل الخصم</div><div id="checkoutSubtotal" style="font-weight:700;margin-bottom:8px">0 ل.س</div>
+        <div class="muted">المجموع قبل الخصم</div><div id="checkoutSubtotal" style="font-weight:700;margin-bottom:8px">0 ل.س جديدة</div>
         <div class="form-grid">
-          <div class="field"><label for="discountType">نوع الخصم</label><select id="discountType" onchange="updateCheckoutTotal()"><option value="amount">مبلغ ثابت (ل.س)</option><option value="percent">نسبة مئوية (%)</option></select></div>
-          <div class="field"><label for="discountValue">قيمة الخصم</label><input id="discountValue" type="number" min="0" step="1" value="0" inputmode="decimal" oninput="updateCheckoutTotal()"></div>
+          <div class="field"><label for="discountType">نوع الخصم</label><select id="discountType" onchange="updateCheckoutTotal()"><option value="amount">مبلغ ثابت (ل.س جديدة)</option><option value="percent">نسبة مئوية (%)</option></select></div>
+          <div class="field"><label for="discountValue">قيمة الخصم</label><input id="discountValue" type="number" min="0" step="any" value="0" inputmode="decimal" oninput="updateCheckoutTotal()"></div>
         </div>
-        <div class="muted" style="margin-top:8px">قيمة الخصم: <b id="checkoutDiscount">0 ل.س</b></div>
-        <div class="muted" style="margin-top:6px">الإجمالي النهائي بعد الخصم</div><div class="stat-value" id="checkoutTotal">0 ل.س</div>
+        <div class="muted" style="margin-top:8px">قيمة الخصم: <b id="checkoutDiscount">0 ل.س جديدة</b></div>
+        <div class="muted" style="margin-top:6px">الإجمالي النهائي بعد الخصم</div><div class="stat-value" id="checkoutTotal">0 ل.س جديدة</div>
       </div>
       <div class="form-grid">
         <div class="field full"><label for="checkoutMethod">طريقة الدفع</label><select id="checkoutMethod" onchange="toggleCreditFields()"><option value="cash">نقدي</option><option value="credit">آجل / دين</option></select></div>
         <div class="field full" id="customerNameField" style="display:none"><label for="checkoutCustomer">اسم الزبون *</label><input id="checkoutCustomer" maxlength="100" placeholder="اسم الزبون"></div>
         <div class="field full" id="customerPhoneField" style="display:none"><label for="checkoutPhone">رقم الهاتف (اختياري)</label><input id="checkoutPhone" maxlength="30" inputmode="tel" placeholder="رقم هاتف الزبون"></div>
-        <div class="field full" id="initialPaymentField" style="display:none"><label for="checkoutPaid">المبلغ المدفوع الآن (ل.س)</label><input id="checkoutPaid" type="number" min="0" step="1" inputmode="numeric" value="0"></div>
+        <div class="field full" id="initialPaymentField" style="display:none"><label for="checkoutPaid">المبلغ المدفوع الآن (ل.س جديدة)</label><input id="checkoutPaid" type="number" min="0" step="any" inputmode="decimal" value="0"></div>
       </div>
       <div class="form-actions"><button class="btn light" onclick="closeCheckout()">رجوع</button><button class="btn" onclick="confirmCheckout()">تأكيد البيع</button></div>
     </div>
@@ -751,7 +751,7 @@
     }
 
     function money(value) {
-      return new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 }).format(Number(value) || 0) + ' ل.س';
+      return new Intl.NumberFormat('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 2, useGrouping: true }).format(Number(value) || 0) + ' ل.س جديدة';
     }
 
     function number(value) {
@@ -1279,10 +1279,10 @@
       if (!Number.isFinite(value) || value < 0) return null;
       if (type === 'percent') {
         if (value > 100) return null;
-        return Math.min(subtotal, Math.round(subtotal * value / 100));
+        return Math.min(subtotal, subtotal * value / 100);
       }
       if (value > subtotal) return null;
-      return Math.round(value);
+      return value;
     }
 
     function updateCheckoutTotal() {
