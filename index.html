@@ -352,6 +352,32 @@
       .hd-first{display:flex;align-items:flex-start;gap:12px}
     }
     @keyframes scrimIn{from{opacity:0}}
+
+    /* ═════ خطوة 1: لمسة الفخامة — الأساس + لوحة التحكم ═════ */
+    header{padding:26px 20px 24px;box-shadow:inset 0 -3px 0 #B8923A,0 14px 34px #0a52422e}
+    header h1{font-size:24px;font-weight:800;letter-spacing:.3px}
+    header p{opacity:.82;letter-spacing:.2px}
+    main{padding:22px 18px}
+    .section-heading{margin:6px 0 20px;align-items:flex-end}
+    .section-heading h2{font-size:21px;font-weight:800;color:var(--primary-dark);letter-spacing:.2px}
+    .section-heading h2:after{content:"";display:block;width:34px;height:3px;border-radius:3px;background:var(--gold);margin-top:8px}
+    .card,.form-card,.medicine{border-radius:18px;box-shadow:0 1px 2px #1d2b270a,0 10px 30px #1d2b270d}
+    .stats{gap:14px}
+    .stats .card{padding:20px 18px;transition:transform .2s,box-shadow .2s,border-color .2s}
+    .stats .card:hover{transform:translateY(-2px);border-color:#E3D3A6;box-shadow:0 14px 34px #1d2b2714}
+    .stats .card:after{display:none}
+    .stats .card .stat-icon,.stat-icon{width:44px;height:44px;border-radius:13px;background:#F6EEDB;color:#9A7728;margin-bottom:14px}
+    .stat-icon .ic,.quick .ic{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+    .stat-label{font-size:13px;margin-bottom:6px}
+    .stats .card .stat-value,.stat-value{color:var(--ink);font-size:25px;font-weight:800;letter-spacing:.3px;font-variant-numeric:tabular-nums}
+    .quick{display:flex;flex-direction:column;align-items:center;gap:10px;padding:22px 12px;border-radius:18px;font-weight:700;font-size:15px;border:1px solid var(--line);transition:transform .2s,box-shadow .2s,border-color .2s}
+    .quick span{display:grid;place-items:center;width:48px;height:48px;margin:0;border-radius:14px;background:var(--em-soft);color:var(--primary-dark);transition:background .2s,color .2s,transform .2s}
+    .quick:hover{border-color:#E3D3A6;box-shadow:0 14px 34px #1d2b2714;transform:translateY(-2px)}
+    .quick:hover span{background:var(--primary);color:#fff;transform:none}
+    .notice{background:#FBF6E8;border:1px solid #EBDDB4;color:#6E5314;border-radius:16px;padding:14px 16px}
+    .login-card{border-top:3px solid #B8923A;box-shadow:0 30px 80px #0a524224,0 3px 12px #0a524210}
+    .brand-word strong{color:#0A5242}
+    @media(min-width:821px){.stats{grid-template-columns:repeat(3,minmax(0,1fr))}.quick-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 </style>
 </head>
 <body>
@@ -395,21 +421,21 @@
     <section class="page active" id="page-home">
       <div class="section-heading"><h2>لوحة التحكم</h2><span class="muted">ملخص المخزون</span></div>
       <div class="stats">
-        <div class="card"><div class="stat-icon">💊</div><div class="stat-label">عدد أصناف الأدوية</div><div class="stat-value" id="statCount">0</div></div>
-        <div class="card"><div class="stat-icon">📦</div><div class="stat-label">إجمالي الوحدات</div><div class="stat-value" id="statUnits">0</div></div>
-        <div class="card"><div class="stat-icon">💰</div><div class="stat-label">قيمة المخزون بسعر الشراء</div><div class="stat-value" id="statValue">0 ل.س جديدة</div></div>
-        <div class="card"><div class="stat-icon">⚠️</div><div class="stat-label">أدوية منخفضة الكمية</div><div class="stat-value" id="statLow">0</div></div>
-        <div class="card"><div class="stat-icon">🛒</div><div class="stat-label">مبيعات اليوم</div><div class="stat-value" id="statSales">0 ل.س جديدة</div></div>
-        <div class="card"><div class="stat-icon">📈</div><div class="stat-label">ربح اليوم</div><div class="stat-value" id="statProfit">0 ل.س جديدة</div></div>
+        <div class="card"><div class="stat-icon"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M10.5 20.5a4.95 4.95 0 0 1-7-7l9-9a4.95 4.95 0 0 1 7 7z"/><path d="m8.5 8.5 7 7"/></svg></div><div class="stat-label">عدد أصناف الأدوية</div><div class="stat-value" id="statCount">0</div></div>
+        <div class="card"><div class="stat-icon"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 8 12 3 3 8v8l9 5 9-5z"/><path d="m3 8 9 5 9-5M12 13v8"/></svg></div><div class="stat-label">إجمالي الوحدات</div><div class="stat-value" id="statUnits">0</div></div>
+        <div class="card"><div class="stat-icon"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h13v4"/><path d="M3 7v11a2 2 0 0 0 2 2h15V9H5a2 2 0 0 1-2-2z"/><circle cx="16.5" cy="14.5" r="1"/></svg></div><div class="stat-label">قيمة المخزون بسعر الشراء</div><div class="stat-value" id="statValue">0 ل.س جديدة</div></div>
+        <div class="card"><div class="stat-icon"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4 2.8 19h18.4zM12 10v4M12 17h.01"/></svg></div><div class="stat-label">أدوية منخفضة الكمية</div><div class="stat-value" id="statLow">0</div></div>
+        <div class="card"><div class="stat-icon"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/><path d="M3 4h2.5l2.2 11h10.6L20.5 8H6.2"/></svg></div><div class="stat-label">مبيعات اليوم</div><div class="stat-value" id="statSales">0 ل.س جديدة</div></div>
+        <div class="card"><div class="stat-icon"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 17 6-6 4 4 8-8M15 7h6v6"/></svg></div><div class="stat-label">ربح اليوم</div><div class="stat-value" id="statProfit">0 ل.س جديدة</div></div>
       </div>
       <div class="notice" id="expiryNotice">سيظهر هنا تنبيه الأدوية القريبة من انتهاء الصلاحية.</div>
       <h2 style="font-size:16px;margin:20px 0 10px">الوصول السريع</h2>
       <div class="quick-grid">
-        <button class="quick" onclick="showPage('sell')"><span>🛒</span>بيع دواء</button>
-        <button class="quick" onclick="openAddForm()"><span>➕</span>إضافة دواء</button>
-        <button class="quick" onclick="showPage('inventory')"><span>📋</span>عرض المخزون</button>
+        <button class="quick" onclick="showPage('sell')"><span><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/><path d="M3 4h2.5l2.2 11h10.6L20.5 8H6.2"/></svg></span>بيع دواء</button>
+        <button class="quick" onclick="openAddForm()"><span><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></span>إضافة دواء</button>
+        <button class="quick" onclick="showPage('inventory')"><span><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg></span>عرض المخزون</button>
       </div>
-      <div class="notice">☁️ البيانات تتزامن تلقائياً مع السحابة (Firebase) ويمكن فتحها من أي جهاز بنفس الحساب.</div>
+      <div class="notice">البيانات تتزامن تلقائياً مع السحابة (Firebase) ويمكن فتحها من أي جهاز بنفس الحساب.</div>
     </section>
 
     <section class="page" id="page-inventory">
