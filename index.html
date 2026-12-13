@@ -2777,15 +2777,15 @@ input,select,textarea{border-radius:14px;border:1px solid #E3DCC9;background:#FF
         const payload = {
           app: 'pharmacy-management-system', version: 5,
           exportedAt: new Date().toISOString(),
-          pharmacyId: activePharmacyId || null,
-          pharmacyName: activePharmacyName || null,
+          pharmacyId: window.EBLA_ACTIVE_PHARMACY_ID || null,
+          pharmacyName: window.EBLA_ACTIVE_PHARMACY_NAME || null,
           medicines, sales, receipts, supplierPayments, cashTransactions
         };
         const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
         a.href = url;
-        a.download = 'EBLA-backup-' + (activePharmacyId || 'pharmacy') + '-' + new Date().toISOString().replace(/[:.]/g,'-') + '.json';
+        a.download = 'EBLA-backup-' + (window.EBLA_ACTIVE_PHARMACY_ID || 'pharmacy') + '-' + new Date().toISOString().replace(/[:.]/g,'-') + '.json';
         a.style.display = 'none';
         document.body.appendChild(a);
         a.click();
@@ -2915,6 +2915,10 @@ const db = initializeFirestore(app, { localCache: persistentLocalCache({ tabMana
 // بيانات كل صيدلية تُحفظ داخل مسار مستقل في Firestore.
 let activePharmacyId = null;
 let activePharmacyName = '';
+// Expose read-only tenant identity for classic-script backup/export helpers.
+// ES module lexical variables are not visible to ordinary script blocks.
+Object.defineProperty(window, 'EBLA_ACTIVE_PHARMACY_ID', { configurable: true, get: () => activePharmacyId });
+Object.defineProperty(window, 'EBLA_ACTIVE_PHARMACY_NAME', { configurable: true, get: () => activePharmacyName });
 let isPlatformAdmin = false;
 const K = {
   medicines:        { key: STORAGE_KEY,           get: () => medicines,        set: v => { medicines = v; } },
