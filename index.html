@@ -2795,7 +2795,11 @@ input,select,textarea{border-radius:14px;border:1px solid #E3DCC9;background:#FF
         showToast('بدأ تنزيل النسخة الاحتياطية. تحقق من مجلد التنزيلات قبل المتابعة.');
         return true;
       } catch (e) {
-        showToast('تعذر تجهيز النسخة الاحتياطية؛ لم يبدأ التصفير.');
+        console.error('EBLA backup export failed:', e);
+        const reason = e && (e.message || e.name) ? String(e.message || e.name) : 'سبب غير معروف';
+        showToast('تعذر تجهيز النسخة الاحتياطية: ' + reason + ' — لم يبدأ التصفير.');
+        const status = document.getElementById('resetTrialStatus');
+        if (status) status.textContent = 'فشل تجهيز النسخة الاحتياطية: ' + reason + '. لم يبدأ الحذف ولم تُمسح البيانات.';
         return false;
       }
     }
