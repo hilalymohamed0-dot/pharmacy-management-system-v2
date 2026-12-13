@@ -572,12 +572,21 @@ input,select,textarea{border-radius:14px;border:1px solid #E3DCC9;background:#FF
       <h3 class="rep-title">دفتر الحركة المالية</h3>
       <div class="muted" style="margin-bottom:8px">سجل موحد للمبيعات والدفعات والمشتريات والاستلامات.</div>
       <div id="accountingLedger" class="form-card"></div>
-      <h3 class="rep-title">الحسابات التي سنستكملها</h3>
-      <div class="form-card">
-        <div class="rep-row"><span>الصندوق الافتتاحي وإغلاق الصندوق</span><span class="tag low">المرحلة التالية</span></div>
-        <div class="rep-row"><span>المصاريف والسحوبات</span><span class="tag low">المرحلة التالية</span></div>
-        <div class="rep-row"><span>دليل الحسابات والقيود المزدوجة</span><span class="tag low">المرحلة التالية</span></div>
-        <div class="rep-row"><span>ميزان المراجعة والميزانية العمومية</span><span class="tag low">المرحلة التالية</span></div>
+      <h3 class="rep-title">📚 المحاسبة المتقدمة — الإصدار الأول</h3>
+      <div class="notice" style="margin-bottom:12px">هذا أول محرك قيود مزدوجة في إيبلا. القيود اليدوية تحفظ ضمن بيانات الصيدلية المتزامنة، ويجب أن يتساوى مجموع المدين والدائن قبل الحفظ. لا تُحوّل العمليات القديمة تلقائياً في هذه النسخة؛ سنربط المبيعات والمشتريات والمصاريف آلياً بعد اختبار هذا الأساس.</div>
+      <div id="advancedAccountingRoot">
+        <div class="form-card" style="margin-bottom:12px"><h3 style="margin-top:0">دليل الحسابات</h3><div id="accountChart"></div></div>
+        <form id="journalEntryForm" class="form-card" style="margin-bottom:12px">
+          <h3 style="margin-top:0">＋ تسجيل قيد محاسبي جديد</h3>
+          <div class="field"><label for="journalDate">تاريخ القيد</label><input id="journalDate" type="date" required></div>
+          <div class="field"><label for="journalDescription">بيان القيد</label><input id="journalDescription" maxlength="180" placeholder="مثال: إثبات رأس المال الافتتاحي" required></div>
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin:12px 0"><b>أسطر القيد</b><button class="btn small" type="button" onclick="addJournalLine()">＋ إضافة سطر</button></div>
+          <div id="journalLinesEditor"></div>
+          <div id="journalTotals" class="notice" style="margin:10px 0">المدين: 0 · الدائن: 0</div>
+          <button class="btn primary" type="submit" style="width:100%">حفظ وترحيل القيد</button>
+        </form>
+        <div class="form-card" style="margin-bottom:12px"><h3 style="margin-top:0">ميزان المراجعة</h3><div id="trialBalance"></div></div>
+        <div class="form-card"><h3 style="margin-top:0">دفتر الأستاذ</h3><div class="field"><label for="generalLedgerAccount">اختر الحساب</label><select id="generalLedgerAccount" onchange="renderGeneralLedger()"></select></div><div id="generalLedgerRows"></div></div>
       </div>
     </section>
 
@@ -2090,6 +2099,75 @@ input,select,textarea{border-radius:14px;border:1px solid #E3DCC9;background:#FF
       if (saveCashTransactions()) { this.reset(); const paymentField = document.getElementById('expensePaymentField'); if (paymentField) paymentField.style.display = document.getElementById('cashType').value === 'expense' ? 'block' : 'none'; renderCashBox(); showToast('تم حفظ حركة الصندوق.'); }
     });
 
+    // ===== Double-entry accounting foundation v1 =====
+    const EBLA_ACCOUNTS = [
+      {code:'101',name:'الصندوق',type:'asset',normal:'debit'},
+      {code:'102',name:'البنك',type:'asset',normal:'debit'},
+      {code:'110',name:'ذمم العملاء',type:'asset',normal:'debit'},
+      {code:'120',name:'المخزون',type:'asset',normal:'debit'},
+      {code:'201',name:'ذمم الموردين',type:'liability',normal:'credit'},
+      {code:'202',name:'مصاريف مستحقة',type:'liability',normal:'credit'},
+      {code:'301',name:'رأس المال',type:'equity',normal:'credit'},
+      {code:'302',name:'مسحوبات المالك',type:'equity',normal:'debit'},
+      {code:'401',name:'إيرادات المبيعات',type:'revenue',normal:'credit'},
+      {code:'402',name:'إيرادات أخرى',type:'revenue',normal:'credit'},
+      {code:'501',name:'تكلفة البضاعة المباعة',type:'expense',normal:'debit'},
+      {code:'601',name:'مصاريف تشغيلية',type:'expense',normal:'debit'}
+    ];
+    let journalDraftRows = [{account:'101',debit:'',credit:''},{account:'301',debit:'',credit:''}];
+    const journalMoney = n => (Number(n)||0).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+    function journalRowsAll(){ return cashTransactions.filter(x=>x && x.type==='journal' && Array.isArray(x.lines)); }
+    function renderJournalEditor(){
+      const host=document.getElementById('journalLinesEditor'); if(!host)return;
+      host.innerHTML=journalDraftRows.map((r,i)=>`<div class="form-card" style="padding:10px;margin:8px 0;border:1px solid var(--border)">
+        <div style="display:grid;grid-template-columns:minmax(0,1.5fr) minmax(75px,1fr) minmax(75px,1fr);gap:7px;align-items:end">
+          <div class="field" style="margin:0"><label>الحساب</label><select onchange="updateJournalLine(${i},'account',this.value)">${EBLA_ACCOUNTS.map(a=>`<option value="${a.code}" ${r.account===a.code?'selected':''}>${a.code} · ${a.name}</option>`).join('')}</select></div>
+          <div class="field" style="margin:0"><label>مدين</label><input type="number" min="0" step="0.01" inputmode="decimal" value="${safeText(r.debit)}" placeholder="0" onchange="updateJournalLine(${i},'debit',this.value)"></div>
+          <div class="field" style="margin:0"><label>دائن</label><input type="number" min="0" step="0.01" inputmode="decimal" value="${safeText(r.credit)}" placeholder="0" onchange="updateJournalLine(${i},'credit',this.value)"></div>
+        </div>${journalDraftRows.length>2?`<button type="button" class="btn small danger" style="margin-top:8px" onclick="removeJournalLine(${i})">حذف السطر</button>`:''}
+      </div>`).join('');
+      const debit=journalDraftRows.reduce((n,r)=>n+(Number(r.debit)||0),0), credit=journalDraftRows.reduce((n,r)=>n+(Number(r.credit)||0),0);
+      const total=document.getElementById('journalTotals'); if(total) total.innerHTML=`المدين: <b>${journalMoney(debit)}</b> · الدائن: <b>${journalMoney(credit)}</b> · ${Math.abs(debit-credit)<0.005 && debit>0?'<span style="color:var(--primary)">القيد متوازن</span>':'<span style="color:var(--danger)">القيد غير متوازن بعد</span>'}`;
+    }
+    function updateJournalLine(i,key,value){ if(!journalDraftRows[i])return; journalDraftRows[i][key]=value; if(key==='debit' && Number(value)>0)journalDraftRows[i].credit=''; if(key==='credit' && Number(value)>0)journalDraftRows[i].debit=''; renderJournalEditor(); }
+    function addJournalLine(){ if(journalDraftRows.length>=12)return showToast('الحد الأقصى 12 سطراً للقيد الواحد.'); journalDraftRows.push({account:'101',debit:'',credit:''}); renderJournalEditor(); }
+    function removeJournalLine(i){ if(journalDraftRows.length<=2)return; journalDraftRows.splice(i,1); renderJournalEditor(); }
+    function journalAccountTotals(){
+      const totals={}; EBLA_ACCOUNTS.forEach(a=>totals[a.code]={debit:0,credit:0});
+      journalRowsAll().forEach(j=>j.lines.forEach(l=>{if(!totals[l.account])return;totals[l.account].debit+=Number(l.debit)||0;totals[l.account].credit+=Number(l.credit)||0;}));
+      return totals;
+    }
+    function renderAccountChart(){ const el=document.getElementById('accountChart'); if(!el)return; el.innerHTML=`<div class="cash-table-wrap"><table class="cash-table"><thead><tr><th>الرمز</th><th>اسم الحساب</th><th>التصنيف</th></tr></thead><tbody>${EBLA_ACCOUNTS.map(a=>`<tr><td>${a.code}</td><td><b>${a.name}</b></td><td>${({asset:'أصول',liability:'التزامات',equity:'حقوق ملكية',revenue:'إيرادات',expense:'مصروفات'})[a.type]}</td></tr>`).join('')}</tbody></table></div>`; }
+    function renderTrialBalance(){
+      const el=document.getElementById('trialBalance'); if(!el)return; const totals=journalAccountTotals(); let td=0,tc=0;
+      const rows=EBLA_ACCOUNTS.map(a=>{const t=totals[a.code],net=t.debit-t.credit; const d=net>0?net:0,c=net<0?-net:0;td+=d;tc+=c;return `<tr><td>${a.code}</td><td>${a.name}</td><td>${d?journalMoney(d):'—'}</td><td>${c?journalMoney(c):'—'}</td></tr>`;}).join('');
+      el.innerHTML=`<div class="cash-table-wrap"><table class="cash-table"><thead><tr><th>الرمز</th><th>الحساب</th><th>مدين</th><th>دائن</th></tr></thead><tbody>${rows}<tr><th colspan="2">الإجمالي</th><th>${journalMoney(td)}</th><th>${journalMoney(tc)}</th></tr></tbody></table></div><div class="notice" style="margin-top:8px">${Math.abs(td-tc)<0.005?'<span style="color:var(--primary)">ميزان المراجعة متوازن.</span>':'<span style="color:var(--danger)">يوجد فرق في الميزان؛ راجع القيود.</span>'} · عدد القيود: ${journalRowsAll().length}</div>`;
+    }
+    function renderGeneralLedger(){
+      const select=document.getElementById('generalLedgerAccount'),host=document.getElementById('generalLedgerRows'); if(!select||!host)return;
+      if(!select.options.length)select.innerHTML=EBLA_ACCOUNTS.map(a=>`<option value="${a.code}">${a.code} · ${a.name}</option>`).join('');
+      const code=select.value||'101'; let balance=0; const lines=[];
+      journalRowsAll().sort((a,b)=>new Date(a.date)-new Date(b.date)).forEach(j=>j.lines.filter(l=>l.account===code).forEach(l=>{const debit=Number(l.debit)||0,credit=Number(l.credit)||0;balance+=debit-credit;lines.push({date:j.date,description:j.description,debit,credit,balance});}));
+      host.innerHTML=lines.length?`<div class="cash-table-wrap"><table class="cash-table"><thead><tr><th>التاريخ</th><th>البيان</th><th>مدين</th><th>دائن</th><th>الرصيد</th></tr></thead><tbody>${lines.map(l=>`<tr><td>${accountingDateLabel(l.date)}</td><td>${safeText(l.description)}</td><td>${l.debit?journalMoney(l.debit):'—'}</td><td>${l.credit?journalMoney(l.credit):'—'}</td><td>${journalMoney(l.balance)}</td></tr>`).join('')}</tbody></table></div>`:'<div class="empty">لا توجد حركات مرحّلة لهذا الحساب بعد.</div>';
+    }
+    function renderAdvancedAccounting(){
+      if(!['owner','manager'].includes(currentRole))return;
+      renderAccountChart(); renderJournalEditor(); renderTrialBalance(); renderGeneralLedger();
+      const date=document.getElementById('journalDate'); if(date&&!date.value)date.value=new Date().toISOString().slice(0,10);
+    }
+    document.getElementById('journalEntryForm')?.addEventListener('submit',function(event){
+      event.preventDefault(); if(!['owner','manager'].includes(currentRole))return showToast('تسجيل القيود متاح للمالك والمدير فقط.');
+      const description=document.getElementById('journalDescription').value.trim(), date=document.getElementById('journalDate').value;
+      if(!description||!date)return showToast('أدخل تاريخ القيد والبيان.');
+      const lines=journalDraftRows.map(r=>({account:r.account,debit:Number(r.debit)||0,credit:Number(r.credit)||0}));
+      if(lines.length<2||lines.some(l=>!EBLA_ACCOUNTS.some(a=>a.code===l.account)||((l.debit>0)===(l.credit>0))||l.debit<0||l.credit<0))return showToast('كل سطر يجب أن يحتوي حساباً ومبلغاً في خانة واحدة فقط.');
+      const debit=lines.reduce((n,l)=>n+l.debit,0),credit=lines.reduce((n,l)=>n+l.credit,0);
+      if(debit<=0||Math.abs(debit-credit)>=0.005)return showToast('القيد غير متوازن. يجب أن يتساوى مجموع المدين والدائن.');
+      const dateTime=new Date(date+'T12:00:00').toISOString();
+      cashTransactions.push({id:crypto.randomUUID?crypto.randomUUID():'journal_'+Date.now(),type:'journal',date:dateTime,description,category:'قيد محاسبي',amount:debit,lines,createdByRole:currentRole});
+      if(saveCashTransactions()){this.reset();journalDraftRows=[{account:'101',debit:'',credit:''},{account:'301',debit:'',credit:''}];renderAdvancedAccounting();showToast('تم حفظ القيد وترحيله بنجاح.');}
+    });
+
     function renderAccounting() {
       const summary = document.getElementById('accountingSummary');
       const ledger = document.getElementById('accountingLedger');
@@ -2141,6 +2219,7 @@ input,select,textarea{border-radius:14px;border:1px solid #E3DCC9;background:#FF
         </div>`).join('') : '<div class="empty">لا توجد حركات مالية في الفترة المحددة.</div>';
       renderCashBox();
       renderMonthlyProfitReport();
+      renderAdvancedAccounting();
     }
 
     // ===== EBLA Intelligence: read-only analytics MVP =====
