@@ -363,6 +363,55 @@ body.e-open .e-scrim{opacity:1;pointer-events:auto}
 .e-undo button{background:#D9B45F;color:#1B1606;border:0;border-radius:20px;padding:8px 16px;font-weight:800;min-height:36px}
 body.e-scan-ok{box-shadow:inset 0 0 0 5px #2F7D4F}
 body.e-scan-bad{box-shadow:inset 0 0 0 5px #B3402F}
+
+/* ===== إيبلا Premium: فخامة هادئة ===== */
+:root{--r-card:20px;--sh-1:0 1px 2px #1b2a260a,0 8px 24px -6px #1b2a2614;--sh-2:0 2px 4px #1b2a260d,0 18px 40px -12px #0b6b5538;--tint-g:#E3F2EC}
+body{background:radial-gradient(1100px 480px at 100% -8%,#E6F2EC 0,transparent 62%),var(--bg);font-size:15.5px;line-height:1.7;padding-bottom:112px}
+[data-theme="dark"] body{background:var(--bg)}
+header{padding:28px 20px 26px;border-radius:0 0 32px 32px;box-shadow:0 20px 44px -16px #07463a99}
+header h1{font-size:25px;font-weight:800}
+.section-heading h2{font-size:23px;font-weight:800;color:var(--primary-dark)}
+.section-heading h2:after{content:"";display:block;width:44px;height:3px;border-radius:3px;background:var(--gold);margin-top:8px}
+.card,.form-card,.medicine,.admin-card{border-radius:var(--r-card);border:1px solid #E9E2D0;box-shadow:var(--sh-1)}
+[data-theme="dark"] .card,[data-theme="dark"] .form-card,[data-theme="dark"] .medicine,[data-theme="dark"] .admin-card{border-color:var(--line)}
+.stats{gap:14px}
+.stats .card{padding:18px 16px}
+.stats .card:after{height:2px;opacity:.55}
+.stat-icon{width:46px;height:46px;border-radius:15px;margin-bottom:12px}
+.stat-label{font-size:12.5px;margin-bottom:6px}
+.stat-value{font-size:22px;font-weight:800;letter-spacing:-.2px}
+.quick-grid{gap:14px}
+.quick{border-radius:var(--r-card);padding:20px 10px;font-weight:700;background:var(--white,#fff)}
+.quick span{width:54px;height:54px;border-radius:17px;margin:0 auto 11px;display:grid;place-items:center;background:var(--tint-g);color:var(--primary)}
+[data-theme="dark"] .quick span{background:#163A31}
+.quick:hover{box-shadow:var(--sh-2);transform:translateY(-2px)}
+.btn{border-radius:14px;min-height:46px;padding:0 18px;background:linear-gradient(180deg,#0f7b63,#0B6B55);box-shadow:0 8px 18px -8px #0b6b55aa}
+.btn.secondary,.btn.light,.btn.danger{box-shadow:none;background-image:none}
+.btn.small{min-height:38px;padding:0 13px}
+input,select,textarea{border-radius:14px;border:1px solid #E3DCC9;background:#FFFEFB;padding:13px 14px}
+.notice{border-radius:16px;background:#FBF4E3;border-color:#EBDCB0}
+.tag{padding:4px 10px;font-weight:700}
+.modal-box{border-radius:24px;box-shadow:var(--sh-2)}
+.bottom-nav{left:12px;right:12px;bottom:calc(10px + env(safe-area-inset-bottom));border:1px solid #E9E2D0;border-radius:26px;padding:8px 6px;box-shadow:0 14px 34px -10px #1b2a2640;backdrop-filter:blur(14px)}
+[data-theme="dark"] .bottom-nav{border-color:var(--line)}
+.toast{bottom:116px}
+.e-undo{bottom:120px}
+.e-brand{padding:8px 10px 16px;font-size:21px}
+.e-item{font-size:15px;padding:14px 12px}
+.e-item.active{box-shadow:inset 3px 0 0 var(--gold)}
+@media (min-width:900px){
+  body{padding-bottom:0;padding-inline-start:var(--sw,252px);transition:padding .25s}
+  body.e-mini{--sw:76px}
+  main{max-width:1120px;padding:24px}
+  .stats{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .quick-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .bottom-nav{display:none}
+  .e-side{transform:none!important;width:var(--sw,252px);max-width:none;box-shadow:none;border-inline-start:1px solid var(--line);z-index:30;transition:width .25s}
+  .e-scrim{display:none!important}
+  body.e-mini .e-brand-text,body.e-mini .e-item>span:last-child{display:none}
+  body.e-mini .e-item,body.e-mini .e-brand{justify-content:center}
+  .toast,.e-undo{bottom:28px}
+}
 </style>
 </head>
 <body>
@@ -2972,17 +3021,20 @@ $('logoutBtn').onclick = () => { if (confirm('تسجيل الخروج؟')) signO
     document.body.appendChild(scrim); document.body.appendChild(side);
     function close(){document.body.classList.remove('e-open');}
     function build(){
-      side.innerHTML='<div class="e-brand"><span class="logo-pill" aria-hidden="true"></span>إيبلا EBLA</div>';
+      side.innerHTML='<div class="e-brand"><span class="logo-pill" aria-hidden="true"></span><span class="e-brand-text">إيبلا EBLA</span></div>';
       nav.querySelectorAll('button[data-page]').forEach(function(b){
         if(b.style.display==='none') return;
         var it=document.createElement('button'); it.type='button'; it.className='e-item'+(b.classList.contains('active')?' active':'');
         it.innerHTML=ico(b.querySelector('span')||b)+'<span></span>';
-        it.lastChild.textContent=b.textContent.trim();
-        it.onclick=function(){b.click(); close(); window.scrollTo(0,0);};
+        it.lastChild.textContent=b.textContent.trim(); it.title=it.lastChild.textContent;
+        it.onclick=function(){b.click(); close(); window.scrollTo(0,0); setTimeout(build,60);};
         side.appendChild(it);
       });
     }
-    btn.onclick=function(){build(); document.body.classList.add('e-open');};
+    var wide=function(){return window.matchMedia('(min-width:900px)').matches;};
+    try{ if(localStorage.getItem('ebla-mini')==='1') document.body.classList.add('e-mini'); }catch(e){}
+    btn.onclick=function(){ if(wide()){ document.body.classList.toggle('e-mini'); try{localStorage.setItem('ebla-mini',document.body.classList.contains('e-mini')?'1':'');}catch(e){} } else { build(); document.body.classList.add('e-open'); } };
+    build(); setTimeout(build,1500); setTimeout(build,4000);
     scrim.onclick=close;
     document.addEventListener('keydown',function(e){if(e.key==='Escape')close();});
   }catch(e){console.warn('ebla-menu',e);}
