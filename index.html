@@ -330,6 +330,27 @@ header{background:linear-gradient(135deg,#0B6B55,#07463a);border-bottom:3px soli
 [data-theme="dark"] .bottom-nav button.active span{background:#163A31}
 [data-theme="dark"] .stats .card:nth-child(odd){--tint:#163A31}
 [data-theme="dark"] .stats .card:nth-child(even){--tint:#2E2713}
+
+/* ---- القائمة الجانبية (درج منزلق) ---- */
+.header-row{justify-content:flex-start}
+.header-row>div:nth-child(2){flex:1;min-width:0}
+#eblaMenuBtn{flex:none;width:42px;height:42px;border-radius:12px;border:1px solid #ffffff45;background:#ffffff20;color:#fff;display:grid;place-items:center;padding:0}
+#eblaMenuBtn .ico{width:22px;height:22px}
+.bottom-nav button[data-page=intelligence],.bottom-nav button[data-page=accounting],.bottom-nav button[data-page=debts],.bottom-nav button[data-page=suppliers],.bottom-nav button[data-page=backup],.bottom-nav button[data-page=platform-admin]{display:none!important}
+.bottom-nav{justify-content:space-around}
+.bottom-nav button{flex:1}
+.e-scrim{position:fixed;inset:0;background:#0009;z-index:60;opacity:0;pointer-events:none;transition:opacity .25s}
+.e-side{position:fixed;top:0;bottom:0;right:0;width:272px;max-width:84vw;background:var(--white,#fff);z-index:61;transform:translateX(100%);transition:transform .25s;display:flex;flex-direction:column;padding:16px 12px calc(16px + env(safe-area-inset-bottom));box-shadow:-10px 0 30px #0003;overflow-y:auto}
+body.e-open .e-side{transform:none}
+body.e-open .e-scrim{opacity:1;pointer-events:auto}
+.e-brand{display:flex;align-items:center;gap:10px;padding:6px 8px 14px;font-weight:800;font-size:20px;color:var(--primary)}
+.e-brand .logo-pill{flex:none}
+.e-item{display:flex;align-items:center;gap:12px;width:100%;padding:13px 12px;border:0;background:none;border-radius:12px;color:var(--muted);font-size:15px;font-weight:500;text-align:start}
+.e-item .ico{margin:0;width:22px;height:22px}
+.e-item:active,.e-item:hover{background:#E3F2EC;color:var(--ink)}
+.e-item.active{background:#E3F2EC;color:var(--primary);font-weight:800}
+[data-theme="dark"] .e-item:active,[data-theme="dark"] .e-item:hover,[data-theme="dark"] .e-item.active{background:#163A31}
+@media (prefers-reduced-motion:reduce){.e-side,.e-scrim{transition:none}}
 </style>
 </head>
 <body>
@@ -2922,6 +2943,37 @@ $('logoutBtn').onclick = () => { if (confirm('تسجيل الخروج؟')) signO
       };
     }
   }catch(e){ console.warn('ebla-theme', e); }
+})();
+</script>
+<script>
+/* قائمة إيبلا الجانبية: تقرأ أزرار الشريط السفلي نفسها، فتحترم الصلاحيات */
+(function(){
+  try{
+    var nav=document.querySelector('.bottom-nav'), row=document.querySelector('header .header-row');
+    if(!nav||!row) return;
+    var ico=function(el){var i=el.querySelector('.ico');return i?i.outerHTML:'';};
+    var btn=document.createElement('button'); btn.id='eblaMenuBtn'; btn.type='button'; btn.setAttribute('aria-label','القائمة');
+    btn.innerHTML='<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/></svg>';
+    row.insertBefore(btn,row.firstChild);
+    var scrim=document.createElement('div'); scrim.className='e-scrim';
+    var side=document.createElement('aside'); side.className='e-side'; side.setAttribute('aria-label','القائمة الرئيسية');
+    document.body.appendChild(scrim); document.body.appendChild(side);
+    function close(){document.body.classList.remove('e-open');}
+    function build(){
+      side.innerHTML='<div class="e-brand"><span class="logo-pill" aria-hidden="true"></span>إيبلا EBLA</div>';
+      nav.querySelectorAll('button[data-page]').forEach(function(b){
+        if(b.style.display==='none') return;
+        var it=document.createElement('button'); it.type='button'; it.className='e-item'+(b.classList.contains('active')?' active':'');
+        it.innerHTML=ico(b.querySelector('span')||b)+'<span></span>';
+        it.lastChild.textContent=b.textContent.trim();
+        it.onclick=function(){b.click(); close(); window.scrollTo(0,0);};
+        side.appendChild(it);
+      });
+    }
+    btn.onclick=function(){build(); document.body.classList.add('e-open');};
+    scrim.onclick=close;
+    document.addEventListener('keydown',function(e){if(e.key==='Escape')close();});
+  }catch(e){console.warn('ebla-menu',e);}
 })();
 </script>
 </body>
