@@ -2773,13 +2773,31 @@ input,select,textarea{border-radius:14px;border:1px solid #E3DCC9;background:#FF
     }
 
     function exportBackup() {
-      const payload = { app: 'pharmacy-management-system', version: 5, exportedAt: new Date().toISOString(), medicines, sales, receipts, supplierPayments, cashTransactions };
-      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url; a.download = 'pharmacy-backup-' + new Date().toISOString().slice(0,10) + '.json';
-      a.click(); URL.revokeObjectURL(url);
-      showToast('تم تجهيز ملف النسخة الاحتياطية.');
+      try {
+        const payload = {
+          app: 'pharmacy-management-system', version: 5,
+          exportedAt: new Date().toISOString(),
+          pharmacyId: activePharmacyId || null,
+          pharmacyName: activePharmacyName || null,
+          medicines, sales, receipts, supplierPayments, cashTransactions
+        };
+        const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'EBLA-backup-' + (activePharmacyId || 'pharmacy') + '-' + new Date().toISOString().replace(/[:.]/g,'-') + '.json';
+        a.style.display = 'none';
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        // لا نلغي الرابط فوراً؛ بعض متصفحات الهاتف تحتاج وقتاً لبدء التنزيل.
+        setTimeout(() => URL.revokeObjectURL(url), 60000);
+        showToast('بدأ تنزيل النسخة الاحتياطية. تحقق من مجلد التنزيلات قبل المتابعة.');
+        return true;
+      } catch (e) {
+        showToast('تعذر تجهيز النسخة الاحتياطية؛ لم يبدأ التصفير.');
+        return false;
+      }
     }
 
     function importBackup(event) {
@@ -3240,38 +3258,62 @@ window.resetTrialPharmacyData = async function () {
   const pharmacyName = activePharmacyName;
   const typed = prompt('للتأكيد، اكتب اسم الصيدلية كما يظهر تماماً: ' + pharmacyName);
   if (typed !== pharmacyName) { showToast('تم إلغاء التصفير؛ الاسم غير مطابق.'); return; }
-  if (!confirm('سيتم أولاً تنزيل نسخة احتياطية، ثم حذف بيانات التجربة من هذه الصيدلية محلياً ومن Firebase. لا يمكن التراجع عن الحذف إلا باستعادة النسخة. هل تريد المتابعة؟')) return;
+
+  // المرحلة الأولى: تنزيل نسخة احتياطية، ولا يُحذف أي شيء في هذه المرحلة.
+  if (!exportBackup()) return;
+  status.textContent = 'بدأ تنزيل النسخة الاحتياطية. افتح التنزيلات وتأكد من وجود ملف EBLA-backup قبل المتابعة.';
+  if (!confirm('الخطوة الآمنة: افتح مجلد التنزيلات وتأكد بنفسك من وجود ملف EBLA-backup بصيغة JSON. هل تأكدت من حفظ الملف ويمكنك الوصول إليه؟\n\nاختيار "إلغاء" يوقف العملية دون حذف أي بيانات.')) {
+    status.textContent = 'تم إلغاء التصفير. لم تُحذف أي بيانات.';
+    return;
+  }
+  if (!confirm('تأكيد أخير: سيتم حذف بيانات هذه الصيدلية التجريبية فقط من المجموعات التشغيلية الخمس (الأدوية والمبيعات واستلامات المشتريات ودفعات الموردين وحركات الصندوق، بما فيها القيود المحاسبية المخزنة ضمن حركات الصندوق). ستبقى بيانات الصيدلية وإعداداتها والمستخدمون والصلاحيات وقاعدة الأدوية المشتركة. لا يمكن التراجع إلا باستعادة النسخة الاحتياطية. هل تريد الحذف الآن؟')) {
+    status.textContent = 'تم إلغاء التصفير. لم تُحذف أي بيانات.';
+    return;
+  }
+
   button.disabled = true;
   try {
-    // تنزيل النسخة قبل أي تغيير أو حذف.
-    exportBackup();
-    status.textContent = 'جاري تجهيز حذف بيانات الصيدلية…';
+    status.textContent = 'جاري فحص تطابق البيانات المحلية والسحابية قبل الحذف…';
+    // نقرأ كل المجموعات أولاً ونوقف العملية إذا كانت المزامنة غير مكتملة.
+    const snapshots = {};
     for (const kind of kinds) {
       const snap = await getDocs(collection(db, 'pharmacies', pharmacyId, kind));
-      for (let i = 0; i < snap.docs.length; i += 400) {
+      snapshots[kind] = snap;
+      const localCount = Array.isArray(K[kind].get()) ? K[kind].get().length : 0;
+      if (snap.size !== localCount) {
+        throw new Error('عدد سجلات ' + kind + ' في السحابة (' + snap.size + ') لا يطابق الجهاز (' + localCount + '). لم يبدأ الحذف؛ أعد المزامنة وحاول لاحقاً.');
+      }
+    }
+
+    status.textContent = 'اكتمل الفحص. جاري حذف بيانات الصيدلية…';
+    for (const kind of kinds) {
+      const docs = snapshots[kind].docs;
+      for (let i = 0; i < docs.length; i += 400) {
         const batch = writeBatch(db);
-        snap.docs.slice(i, i + 400).forEach(d => batch.delete(d.ref));
+        docs.slice(i, i + 400).forEach(d => batch.delete(d.ref));
         await batch.commit();
       }
     }
-    // تأكيد أن المجموعات السحابية أصبحت فارغة قبل تصفير النسخة المحلية.
+
+    // لا نمسح النسخة المحلية إلا بعد التأكد من خلو كل مجموعة سحابية.
     for (const kind of kinds) {
       const verify = await getDocs(collection(db, 'pharmacies', pharmacyId, kind));
-      if (!verify.empty) throw new Error('بقيت سجلات في مجموعة ' + kind + '؛ لم يكتمل التصفير.');
+      if (!verify.empty) throw new Error('بقيت سجلات في مجموعة ' + kind + '؛ لم يكتمل التصفير. احتفظ بالنسخة الاحتياطية لاستعادة البيانات.');
     }
+
     for (const kind of kinds) {
       K[kind].set([]);
       cloud[kind] = {};
       ready[kind] = true;
-      tenantStorageSet(K[kind].key, '[]');
+      if (!tenantStorageSet(K[kind].key, '[]')) throw new Error('تعذر تصفير التخزين المحلي لمجموعة ' + kind + '.');
     }
     medicines = []; sales = []; receipts = []; supplierPayments = []; cashTransactions = [];
     rerender();
-    status.textContent = 'تم تصفير بيانات التجربة والتحقق من خلو المجموعات السحابية. الصيدلية وإعداداتها والمستخدمون وقاعدة الأدوية المشتركة محفوظة.';
+    status.textContent = 'تم التصفير والتحقق من خلو المجموعات التشغيلية السحابية. بيانات الصيدلية وإعداداتها والمستخدمون والصلاحيات وقاعدة الأدوية المشتركة محفوظة.';
     showToast('اكتمل تصفير بيانات الصيدلية التجريبية بنجاح.');
   } catch (e) {
-    status.textContent = 'توقف التصفير بسبب خطأ: ' + (e.code || e.message || 'خطأ غير معروف') + '. راجع النسخة الاحتياطية قبل إعادة المحاولة.';
-    showToast('لم يكتمل التصفير. لم يتم تأكيد نجاح العملية.');
+    status.textContent = 'توقف التصفير: ' + (e.code || e.message || 'خطأ غير معروف') + '. لا تعتبر العملية مكتملة؛ احتفظ بالنسخة الاحتياطية ولا تكرر المحاولة قبل مراجعة الحالة.';
+    showToast('لم يكتمل التصفير. راجع الحالة والنسخة الاحتياطية.');
   } finally { button.disabled = false; }
 };
 
