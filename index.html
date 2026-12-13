@@ -304,7 +304,15 @@
     @media(max-width:760px){#page-home{padding:0}.dash-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.dash-main-grid{grid-template-columns:1fr}.dash-quick-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.dash-welcome{padding:18px;border-radius:16px}.dash-welcome h2{font-size:20px}}
     @media(max-width:380px){.dash-kpi{padding:12px 10px}.dash-kpi strong{font-size:14px}.dash-panel{padding:13px}.dash-alert{gap:7px}.dash-alert button{font-size:8px}}
 
-  </style>
+  
+    #page-purchasing .stats-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+    #page-purchasing .stat-card{background:var(--card,#fff);border:1px solid var(--border,#e5e7eb);border-radius:13px;padding:13px;display:flex;flex-direction:column;gap:5px;min-width:0}
+    #page-purchasing .stat-card span{font-size:12px;color:var(--muted,#687386)}
+    #page-purchasing .stat-card strong{font-size:21px;overflow-wrap:anywhere}
+    #page-purchasing table th,#page-purchasing table td{padding:9px 7px;border-bottom:1px solid var(--border,#e5e7eb);text-align:right;font-size:12px}
+    #page-purchasing table th{color:var(--muted,#687386);white-space:nowrap}
+    @media(min-width:700px){#page-purchasing .stats-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
+</style>
 <!-- ===== طبقة تصميم إيبلا: إضافة فقط، ولا تغيّر المنطق ===== -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -485,7 +493,7 @@ input,select,textarea{border-radius:14px;border:1px solid #E3DCC9;background:#FF
       </div>
       <section class="dash-panel dash-alert-panel"><div class="dash-panel-head"><div><b>مركز التنبيهات</b><span>الأمور التي تستحق انتباهك الآن</span></div><span class="dash-alert-count" id="dashAlertCount">0</span></div><div id="dashAlerts" class="dash-alerts"><div class="dash-empty">لا توجد تنبيهات حالياً.</div></div></section>
       <div class="dash-section-head dash-quick-head"><div><b>اختصارات العمل</b><span>الوصول إلى المهام الأساسية</span></div></div>
-      <div class="dash-quick-grid"><button onclick="showPage('sell')"><i>＋</i><span><b>عملية بيع</b><small>إنشاء فاتورة جديدة</small></span><em>←</em></button><button onclick="openAddForm()"><i>✚</i><span><b>إضافة دواء</b><small>تسجيل صنف للمخزون</small></span><em>←</em></button><button onclick="showPage('accounting')"><i>▤</i><span><b>المركز المالي</b><small>الصندوق والحسابات</small></span><em>←</em></button><button onclick="showPage('reports')"><i>▥</i><span><b>التقارير</b><small>قراءة أداء الصيدلية</small></span><em>←</em></button></div>
+      <div class="dash-quick-grid"><button onclick="showPage('sell')"><i>＋</i><span><b>عملية بيع</b><small>إنشاء فاتورة جديدة</small></span><em>←</em></button><button onclick="openAddForm()"><i>✚</i><span><b>إضافة دواء</b><small>تسجيل صنف للمخزون</small></span><em>←</em></button><button onclick="showPage('accounting')"><i>▤</i><span><b>المركز المالي</b><small>الصندوق والحسابات</small></span><em>←</em></button><button onclick="showPage('reports')"><i>▥</i><span><b>التقارير</b><small>قراءة أداء الصيدلية</small></span><em>←</em></button><button onclick="showPage('purchasing')"><i>🧾</i><span><b>خطة المشتريات</b><small>اقتراح الكميات حسب الاستهلاك</small></span><em>←</em></button></div>
       <div class="dash-footer"><span>EBLA</span> · بياناتك التشغيلية والمالية في مكان واحد</div>
     </section>
 
@@ -624,6 +632,18 @@ input,select,textarea{border-radius:14px;border:1px solid #E3DCC9;background:#FF
       <div id="debtList" class="list"></div>
     </section>
 
+    <section class="page" id="page-purchasing">
+      <div class="section-heading"><div><h2>مخطط المشتريات الذكي</h2><div class="muted">اقتراحات مبنية على مبيعات آخر 30 يوماً والمخزون والدفعات</div></div><button class="btn secondary small" onclick="renderPurchasing()">↻ تحديث التحليل</button></div>
+      <div class="card" style="margin-bottom:14px"><div class="form-grid">
+        <div class="field"><label for="purchaseLeadDays">مهلة التوريد (أيام)</label><input id="purchaseLeadDays" type="number" min="0" max="180" step="1" value="3" oninput="renderPurchasing()"></div>
+        <div class="field"><label for="purchaseCoverDays">مخزون الأمان بعد الوصول (أيام)</label><input id="purchaseCoverDays" type="number" min="0" max="180" step="1" value="7" oninput="renderPurchasing()"></div>
+        <div class="field"><label for="purchaseExpiryDays">اعتبار الدفعة قريبة الانتهاء خلال (أيام)</label><input id="purchaseExpiryDays" type="number" min="1" max="365" step="1" value="90" oninput="renderPurchasing()"></div>
+      </div><div class="notice" style="margin-top:10px">هذه الصفحة تخطيطية فقط: لا تنشئ طلب شراء، ولا تسجل استلاماً، ولا تغيّر أي كمية في المخزون. القرار والتنفيذ للصيدلي حصراً.</div></div>
+      <div id="purchaseKpis" class="stats-grid" style="margin-bottom:14px"></div>
+      <div class="card" style="margin-bottom:14px"><div class="section-heading"><div><h3 style="font-size:16px">ملخص الاقتراحات</h3><div class="muted">تُجمع الأصناف حسب المورد المسجل</div></div><button class="btn small" onclick="printPurchasePlan()">طباعة الخطة</button></div><div id="purchaseGroups"></div></div>
+      <div class="card"><h3 style="font-size:16px;margin-bottom:8px">كيف حُسبت الكمية؟</h3><p class="muted">متوسط الاستهلاك اليومي = كمية المبيعات خلال آخر 30 يوماً ÷ 30. الكمية المقترحة = الطلب المتوقع خلال مهلة التوريد + مدة مخزون الأمان − المخزون القابل للاستخدام. تُعرض الدفعات القريبة من الانتهاء للتحذير من التكديس.</p><div id="purchaseDataWarnings" class="muted"></div></div>
+    </section>
+
     <section class="page" id="page-suppliers">
       <div class="section-heading">
         <div><h2>حسابات الموردين</h2><div class="muted">المشتريات والمدفوع والمتبقي لكل مورد</div></div>
@@ -669,6 +689,7 @@ input,select,textarea{border-radius:14px;border:1px solid #E3DCC9;background:#FF
     <button class="active" data-page="home" onclick="showPage('home')"><span>🏠</span>الرئيسية</button>
     <button data-page="sell" onclick="showPage('sell')"><span>🛒</span>البيع</button>
     <button data-page="inventory" onclick="showPage('inventory')"><span>💊</span>المخزون</button>
+    <button data-page="purchasing" onclick="showPage('purchasing')"><span>🧾</span>المشتريات</button>
     <button data-page="reports" onclick="showPage('reports')"><span>📊</span>التقارير</button>
     <button id="accountingNav" data-page="accounting" onclick="showPage('accounting')"><span>💹</span>المحاسبة</button>
     <button id="intelligenceNav" data-page="intelligence" onclick="showPage('intelligence')"><span>🧠</span>المساعد الذكي</button>
@@ -1032,6 +1053,7 @@ input,select,textarea{border-radius:14px;border:1px solid #E3DCC9;background:#FF
       if (page === 'intelligence') renderEblaIntelligence();
       if (page === 'debts') renderDebts();
       if (page === 'suppliers') renderSuppliers();
+      if (page === 'purchasing') renderPurchasing();
       if (page === 'sell') { renderSell(); setTimeout(() => document.getElementById('sellSearch').focus(), 50); }
       if (page === 'platform-admin') refreshPlatformPharmacies();
     }
@@ -1774,6 +1796,93 @@ input,select,textarea{border-radius:14px;border:1px solid #E3DCC9;background:#FF
       event.preventDefault();
       submitReceive();
     });
+
+    // ===== مخطط المشتريات الذكي: قراءة فقط ولا ينفذ شراءً أو تعديلاً للمخزون =====
+    function purchasingDateOnly(value) {
+      if (!value) return null;
+      const d = new Date(String(value).length === 10 ? value + 'T23:59:59' : value);
+      return Number.isNaN(d.getTime()) ? null : d;
+    }
+    function getPurchasingPlan() {
+      const now = new Date();
+      const since = new Date(now.getTime() - 30 * 86400000);
+      const lead = Math.max(0, Math.min(180, Number(document.getElementById('purchaseLeadDays')?.value ?? 3) || 0));
+      const cover = Math.max(0, Math.min(180, Number(document.getElementById('purchaseCoverDays')?.value ?? 7) || 0));
+      const expiryWindow = Math.max(1, Math.min(365, Number(document.getElementById('purchaseExpiryDays')?.value ?? 90) || 90));
+      const sold = new Map();
+      (Array.isArray(sales) ? sales : []).forEach(sale => {
+        const d = purchasingDateOnly(sale.date);
+        if (!d || d < since || d > now) return;
+        (Array.isArray(sale.items) ? sale.items : []).forEach(it => {
+          const id = String(it.id ?? it.medId ?? '');
+          if (id) sold.set(id, (sold.get(id) || 0) + Math.max(0, Number(it.qty) || 0));
+        });
+      });
+      const rows = (Array.isArray(medicines) ? medicines : []).map(raw => {
+        const m = normalizeMedicineLots(raw);
+        const sold30 = sold.get(String(m.id)) || 0;
+        const daily = sold30 / 30;
+        const lots = Array.isArray(m.lots) ? m.lots : [];
+        let expiredQty = 0, nearQty = 0, nearValue = 0;
+        lots.forEach(lot => {
+          const exp = purchasingDateOnly(lot.expiryDate);
+          if (!exp) return;
+          const days = Math.ceil((new Date(exp.getFullYear(),exp.getMonth(),exp.getDate()) - new Date(now.getFullYear(),now.getMonth(),now.getDate())) / 86400000);
+          if (days < 0) expiredQty += Number(lot.qty) || 0;
+          else if (days <= expiryWindow) { nearQty += Number(lot.qty) || 0; nearValue += (Number(lot.qty)||0) * (Number(lot.cost ?? m.purchasePrice)||0); }
+        });
+        // لا نعتبر من الدفعات القريبة إلا الكمية التي تتجاوز الاستهلاك المتوقع قبل انتهائها.
+        const nearLots = lots.map(lot => {
+          const exp = purchasingDateOnly(lot.expiryDate); if (!exp) return null;
+          const days = Math.ceil((new Date(exp.getFullYear(),exp.getMonth(),exp.getDate()) - new Date(now.getFullYear(),now.getMonth(),now.getDate())) / 86400000);
+          return days >= 0 && days <= expiryWindow ? {qty:Math.max(0,Number(lot.qty)||0),days} : null;
+        }).filter(Boolean).sort((a,b)=>a.days-b.days);
+        let cumulativeNear = 0, previousExcess = 0, likelyUnsoldNearExpiry = 0;
+        nearLots.forEach(lot => {
+          cumulativeNear += lot.qty;
+          const excessByDeadline = Math.max(0, cumulativeNear - daily * lot.days);
+          likelyUnsoldNearExpiry += Math.max(0, excessByDeadline - previousExcess);
+          previousExcess = Math.max(previousExcess, excessByDeadline);
+        });
+        const onHand = Math.max(0, Number(m.quantity)||0);
+        const usable = Math.max(0, onHand - expiredQty - likelyUnsoldNearExpiry);
+        const target = daily * (lead + cover);
+        const suggested = Math.max(0, Math.ceil(target - usable));
+        const unitCost = Number(m.purchasePrice);
+        return {id:m.id,name:m.name||'دواء دون اسم',supplier:String(m.supplier||'غير محدد'),onHand,sold30,daily,lead,cover,target,usable,expiredQty,nearQty,nearValue,likelyUnsoldNearExpiry,suggested,unitCost,costKnown:Number.isFinite(unitCost)&&unitCost>=0,estimatedCost:suggested*(Number.isFinite(unitCost)&&unitCost>=0?unitCost:0)};
+      });
+      return {rows,lead,cover,expiryWindow};
+    }
+    function renderPurchasing() {
+      const host = document.getElementById('purchaseGroups'); if (!host) return;
+      if (!['owner','manager'].includes(currentRole)) {
+        document.getElementById('purchaseKpis').innerHTML = '<div class="notice">خطة المشتريات متاحة للمالك والمدير فقط.</div>';
+        host.innerHTML = ''; return;
+      }
+      const plan = getPurchasingPlan();
+      const suggested = plan.rows.filter(x => x.suggested > 0);
+      const totalUnits = suggested.reduce((n,x)=>n+x.suggested,0);
+      const knownCost = suggested.filter(x=>x.costKnown).reduce((n,x)=>n+x.estimatedCost,0);
+      const missingCost = suggested.filter(x=>!x.costKnown).length;
+      document.getElementById('purchaseKpis').innerHTML = `<div class="stat-card"><span>أصناف مقترحة</span><strong>${number(suggested.length)}</strong></div><div class="stat-card"><span>إجمالي الوحدات</span><strong>${number(totalUnits)}</strong></div><div class="stat-card"><span>التكلفة التقديرية المعروفة</span><strong>${number(knownCost)}</strong><small>ل.س جديدة</small></div><div class="stat-card"><span>دفعات قريبة الانتهاء</span><strong>${number(plan.rows.filter(x=>x.nearQty>0||x.expiredQty>0).length)}</strong></div>`;
+      const groups = new Map();
+      suggested.forEach(x=>{ if(!groups.has(x.supplier)) groups.set(x.supplier,[]); groups.get(x.supplier).push(x); });
+      if (!groups.size) host.innerHTML = '<div class="empty">لا توجد كميات شراء مقترحة وفق البيانات الحالية. راجع فترة المبيعات وإعدادات التغطية.</div>';
+      else host.innerHTML = [...groups.entries()].sort((a,b)=>a[0].localeCompare(b[0],'ar')).map(([supplier,items])=>`<section style="margin:12px 0;padding:12px;border:1px solid var(--border,#ddd);border-radius:12px"><div class="section-heading"><b>🏭 ${safeText(supplier)}</b><b>${number(items.reduce((n,x)=>n+x.estimatedCost,0))} ل.س</b></div><div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;min-width:560px"><thead><tr><th>الدواء</th><th>مبيعات 30 يوم</th><th>المتاح</th><th>الكمية المقترحة</th><th>سعر الشراء</th><th>التكلفة</th></tr></thead><tbody>${items.map(x=>`<tr><td>${safeText(x.name)}${x.nearQty||x.expiredQty?`<div class="muted" style="color:#b7791f">تنبيه صلاحية: ${number(x.nearQty)} قريب · ${number(x.expiredQty)} منتهٍ</div>`:''}</td><td>${number(x.sold30)}</td><td>${number(x.onHand)}</td><td><b>${number(x.suggested)}</b></td><td>${x.costKnown?number(x.unitCost):'غير مسجل'}</td><td>${x.costKnown?number(x.estimatedCost):'غير متاح'}</td></tr>`).join('')}</tbody></table></div></section>`).join('');
+      const warnings = [];
+      if (missingCost) warnings.push(`${missingCost} صنفاً مقترحاً لا يملك سعر شراء صالحاً؛ لذلك لم تُحتسب تكلفته.`);
+      const noSales = plan.rows.filter(x=>x.sold30===0).length;
+      if (noSales) warnings.push(`${noSales} صنفاً لم تسجل له مبيعات خلال آخر 30 يوماً؛ لن يقترح النظام شراءه اعتماداً على الطلب الصفري وحده.`);
+      if (plan.rows.some(x=>x.expiredQty>0)) warnings.push('توجد كميات منتهية الصلاحية؛ يجب عزلها ومراجعتها يدوياً، ولا تُعامل كمخزون قابل للاستخدام.');
+      warnings.push('لا يتوفر في النسخة الحالية سجل مستقل للطلبيات المفتوحة غير المستلمة؛ أدخلها في الاعتبار يدوياً قبل اعتماد أي خطة لتجنب التكرار.');
+      document.getElementById('purchaseDataWarnings').innerHTML = warnings.map(x=>`<p style="margin:7px 0">• ${safeText(x)}</p>`).join('');
+    }
+    function printPurchasePlan() {
+      if (!['owner','manager'].includes(currentRole)) return showToast('طباعة خطة المشتريات متاحة للمالك والمدير فقط.');
+      const plan=getPurchasingPlan(); const rows=plan.rows.filter(x=>x.suggested>0);
+      const html=`<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><title>خطة مشتريات EBLA</title><body style="font-family:Arial;padding:24px"><h2>خطة المشتريات الذكية – EBLA</h2><p>مهلة التوريد: ${plan.lead} يوم · مخزون الأمان: ${plan.cover} يوم · تاريخ الطباعة: ${new Date().toLocaleDateString('ar')}</p>${[...new Set(rows.map(x=>x.supplier))].map(s=>`<h3>المورد: ${safeText(s)}</h3><table border="1" cellpadding="7" cellspacing="0" width="100%"><tr><th>الدواء</th><th>الكمية</th><th>سعر الشراء</th><th>التكلفة</th></tr>${rows.filter(x=>x.supplier===s).map(x=>`<tr><td>${safeText(x.name)}</td><td>${x.suggested}</td><td>${x.costKnown?x.unitCost:'غير مسجل'}</td><td>${x.costKnown?x.estimatedCost:'غير متاح'}</td></tr>`).join('')}</table>`).join('')}<p>هذه خطة مقترحة فقط ولا تمثل طلب شراء معتمداً.</p></body></html>`;
+      const w=window.open('','_blank'); if(!w) return showToast('اسمح بفتح نافذة الطباعة أولاً.'); w.document.write(html); w.document.close(); w.focus(); w.print();
+    }
 
     function supplierNames() {
       const names = [
