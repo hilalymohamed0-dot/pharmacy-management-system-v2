@@ -655,13 +655,17 @@ input,select,textarea{border-radius:14px;border:1px solid #E3DCC9;background:#FF
 
     <section class="page" id="page-suppliers">
       <div class="section-heading">
-        <div><h2>حسابات الموردين</h2><div class="muted">المشتريات والمدفوع والمتبقي لكل مورد</div></div>
-        <button class="btn" onclick="openSupplierPayment()">＋ تسجيل دفعة</button>
+        <div><h2>حسابات الموردين</h2><div class="muted">فواتير المشتريات والمدفوع والمتبقي لكل مورد</div></div>
+        <div class="actions"><button class="btn" onclick="openPurchaseInvoice()">＋ فاتورة مشتريات</button><button class="btn secondary" onclick="openSupplierPayment()">تسجيل دفعة</button></div>
       </div>
-      <div class="notice">تُحسب المشتريات من عمليات استلام البضاعة المسجلة في البرنامج. أضف دفعاتك للمورد لتظهر قيمة المتبقي بدقة.</div>
+      <div class="notice">سجّل فاتورة المورد من هنا مع الأصناف والكميات والتكلفة وطريقة السداد. تُضاف الكميات إلى دفعات المخزون وتُرحّل القيود تلقائياً. ويمكنك تسجيل دفعة مستقلة لاحقاً.</div>
       <div class="toolbar"><input id="supplierSearch" type="search" placeholder="ابحث عن مورد..." oninput="renderSuppliers()"></div>
       <div id="supplierSummary" class="stats-grid" style="margin-bottom:12px"></div>
       <div id="supplierList" class="list"></div>
+      <div class="form-card" style="margin-top:14px">
+        <h3 style="margin-top:0">آخر فواتير المشتريات</h3>
+        <div id="supplierInvoiceHistory"></div>
+      </div>
       <div class="form-card" style="margin-top:14px">
         <h3 style="margin-top:0">سجل الدفعات</h3>
         <div id="supplierPaymentHistory"></div>
@@ -707,6 +711,29 @@ input,select,textarea{border-radius:14px;border:1px solid #E3DCC9;background:#FF
     <button data-page="backup" onclick="showPage('backup')"><span>🗂️</span>النسخ</button>
     <button id="platformAdminNav" data-page="platform-admin" style="display:none" onclick="showPage('platform-admin')"><span>🛡️</span>إدارة إيبلا</button>
   </nav>
+
+  <div class="modal" id="purchaseInvoiceModal">
+    <div class="modal-box">
+      <div class="modal-head"><h2>🧾 فاتورة مشتريات من مورد</h2><button class="icon-btn" type="button" onclick="closePurchaseInvoice()">✕</button></div>
+      <form id="purchaseInvoiceForm">
+        <div class="form-grid">
+          <div class="field full"><label for="purchaseInvoiceSupplier">اسم المورد *</label><input id="purchaseInvoiceSupplier" list="supplierNamesList" required maxlength="100" placeholder="اسم المورد"></div>
+          <div class="field"><label for="purchaseInvoiceNumber">رقم فاتورة المورد</label><input id="purchaseInvoiceNumber" maxlength="80" placeholder="اختياري"></div>
+          <div class="field"><label for="purchaseInvoiceDate">تاريخ الفاتورة *</label><input id="purchaseInvoiceDate" type="date" required></div>
+        </div>
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin:14px 0 8px"><b>أصناف الفاتورة</b><button type="button" class="btn small secondary" onclick="addPurchaseInvoiceRow()">＋ إضافة صنف</button></div>
+        <div id="purchaseInvoiceRows"></div>
+        <div class="card" style="margin-top:12px">
+          <div class="rep-row"><b>إجمالي الفاتورة</b><b id="purchaseInvoiceTotal">0</b></div>
+          <div class="field" style="margin-top:10px"><label for="purchaseInvoicePaid">المبلغ المدفوع الآن</label><input id="purchaseInvoicePaid" type="number" min="0" step="any" value="0" inputmode="decimal" oninput="updatePurchaseInvoiceTotal()"></div>
+          <div class="muted" style="margin-top:6px">يمكن دفع الفاتورة كاملة أو جزئياً أو تسجيلها على الحساب دون دفع الآن.</div>
+          <div class="rep-row"><span>المتبقي للمورد</span><b id="purchaseInvoiceRemaining">0</b></div>
+        </div>
+        <div class="field" style="margin-top:10px"><label for="purchaseInvoiceNote">ملاحظات / رقم سند</label><input id="purchaseInvoiceNote" maxlength="160" placeholder="اختياري"></div>
+        <div class="form-actions"><button type="button" class="btn light" onclick="closePurchaseInvoice()">إلغاء</button><button type="submit" class="btn" id="purchaseInvoiceSubmit">حفظ الفاتورة وترحيلها</button></div>
+      </form>
+    </div>
+  </div>
 
   <div class="modal" id="supplierPaymentModal">
     <div class="modal-box">
@@ -1897,6 +1924,105 @@ input,select,textarea{border-radius:14px;border:1px solid #E3DCC9;background:#FF
       const w=window.open('','_blank'); if(!w) return showToast('اسمح بفتح نافذة الطباعة أولاً.'); w.document.write(html); w.document.close(); w.focus(); w.print();
     }
 
+    // ===== Supplier purchase invoices: stock receipt + payable + optional payment =====
+    let purchaseInvoiceRows = [];
+    function openPurchaseInvoice() {
+      if (!['owner','manager'].includes(currentRole)) return showToast('تسجيل فواتير المشتريات متاح للمالك والمدير فقط.');
+      const form = document.getElementById('purchaseInvoiceForm');
+      form.reset();
+      document.getElementById('purchaseInvoiceDate').value = new Date().toISOString().slice(0,10);
+      document.getElementById('purchaseInvoicePaid').value = '0';
+      purchaseInvoiceRows = [{medId:'',qty:'',cost:'',expiry:''}];
+      renderPurchaseInvoiceRows();
+      updatePurchaseInvoiceTotal();
+      document.getElementById('purchaseInvoiceModal').classList.add('show');
+    }
+    function closePurchaseInvoice() { document.getElementById('purchaseInvoiceModal').classList.remove('show'); }
+    function addPurchaseInvoiceRow() {
+      if (purchaseInvoiceRows.length >= 30) return showToast('الحد الأقصى 30 صنفاً في الفاتورة الواحدة.');
+      purchaseInvoiceRows.push({medId:'',qty:'',cost:'',expiry:''}); renderPurchaseInvoiceRows(); updatePurchaseInvoiceTotal();
+    }
+    function removePurchaseInvoiceRow(index) {
+      if (purchaseInvoiceRows.length <= 1) return showToast('يجب أن تحتوي الفاتورة على صنف واحد على الأقل.');
+      purchaseInvoiceRows.splice(index,1); renderPurchaseInvoiceRows(); updatePurchaseInvoiceTotal();
+    }
+    function updatePurchaseInvoiceRow(index,key,value) {
+      if (!purchaseInvoiceRows[index]) return;
+      purchaseInvoiceRows[index][key] = value;
+      if (key === 'medId' && value) {
+        const med = medicines.find(m => String(m.id) === String(value));
+        if (med) { purchaseInvoiceRows[index].cost = String(med.purchasePrice ?? ''); }
+      }
+      renderPurchaseInvoiceRows(); updatePurchaseInvoiceTotal();
+    }
+    function renderPurchaseInvoiceRows() {
+      const host = document.getElementById('purchaseInvoiceRows'); if (!host) return;
+      const options = '<option value="">اختر الدواء</option>' + medicines.slice().sort((a,b)=>String(a.name).localeCompare(String(b.name),'ar')).map(m=>`<option value="${safeText(m.id)}">${safeText(m.name)} · المخزون ${number(m.quantity)}</option>`).join('');
+      host.innerHTML = purchaseInvoiceRows.map((r,i)=>`<div class="form-card" style="padding:10px;margin:8px 0">
+        <div class="field"><label>الدواء *</label><select required onchange="updatePurchaseInvoiceRow(${i},'medId',this.value)">${options.replace(`value="${safeText(r.medId)}"`,`value="${safeText(r.medId)}" selected`)}</select></div>
+        <div class="form-grid" style="margin-top:8px">
+          <div class="field"><label>الكمية *</label><input type="number" min="1" step="1" value="${safeText(r.qty)}" inputmode="numeric" onchange="updatePurchaseInvoiceRow(${i},'qty',this.value)" required></div>
+          <div class="field"><label>تكلفة الوحدة *</label><input type="number" min="0" step="any" value="${safeText(r.cost)}" inputmode="decimal" onchange="updatePurchaseInvoiceRow(${i},'cost',this.value)" required></div>
+          <div class="field full"><label>صلاحية الدفعة</label><input type="date" value="${safeText(r.expiry)}" onchange="updatePurchaseInvoiceRow(${i},'expiry',this.value)"></div>
+        </div>
+        ${purchaseInvoiceRows.length>1?`<button type="button" class="btn small danger" style="margin-top:8px" onclick="removePurchaseInvoiceRow(${i})">حذف الصنف</button>`:''}
+      </div>`).join('');
+    }
+    function purchaseInvoiceAmount() {
+      return purchaseInvoiceRows.reduce((sum,r)=>sum+Math.max(0,Number(r.qty)||0)*Math.max(0,Number(r.cost)||0),0);
+    }
+    function updatePurchaseInvoiceTotal() {
+      const total = purchaseInvoiceAmount();
+      const paidEl = document.getElementById('purchaseInvoicePaid');
+      const paid = Math.max(0,Number(paidEl?.value)||0);
+      const totalEl = document.getElementById('purchaseInvoiceTotal');
+      const remainingEl = document.getElementById('purchaseInvoiceRemaining');
+      if (totalEl) totalEl.textContent = money(total);
+      if (remainingEl) remainingEl.textContent = money(Math.max(0,total-paid));
+    }
+    document.getElementById('purchaseInvoiceForm').addEventListener('submit',function(event){
+      event.preventDefault();
+      if (!['owner','manager'].includes(currentRole)) return showToast('ليست لديك صلاحية تسجيل فاتورة مشتريات.');
+      const submit = document.getElementById('purchaseInvoiceSubmit');
+      if (submit?.disabled) return;
+      const supplier = document.getElementById('purchaseInvoiceSupplier').value.trim();
+      const invoiceNo = document.getElementById('purchaseInvoiceNumber').value.trim();
+      const invoiceDate = document.getElementById('purchaseInvoiceDate').value;
+      const note = document.getElementById('purchaseInvoiceNote').value.trim();
+      const total = purchaseInvoiceAmount();
+      const paid = Number(document.getElementById('purchaseInvoicePaid').value);
+      if (!supplier || !invoiceDate) return showToast('أدخل اسم المورد وتاريخ الفاتورة.');
+      if (!purchaseInvoiceRows.length || purchaseInvoiceRows.some(r=>!r.medId || !Number.isInteger(Number(r.qty)) || Number(r.qty)<=0 || r.cost==='' || !Number.isFinite(Number(r.cost)) || Number(r.cost)<0)) return showToast('تحقق من الدواء والكمية وتكلفة كل صنف.');
+      if (!(total>0)) return showToast('إجمالي الفاتورة يجب أن يكون أكبر من صفر.');
+      if (!Number.isFinite(paid) || paid<0 || paid>total+0.000001) return showToast('المبلغ المدفوع يجب أن يكون بين صفر وإجمالي الفاتورة.');
+      if (invoiceNo && receipts.some(r=>String(r.supplier||'').trim()===supplier && String(r.invoiceNo||'').trim()===invoiceNo)) return showToast('رقم الفاتورة مسجل مسبقاً لهذا المورد.');
+      const invoiceId = crypto.randomUUID ? crypto.randomUUID() : 'purchase_invoice_'+Date.now()+'_'+Math.random().toString(36).slice(2,8);
+      const date = new Date(invoiceDate+'T12:00:00').toISOString();
+      const createdReceipts = [];
+      submit.disabled = true;
+      try {
+        for (const row of purchaseInvoiceRows) {
+          const med = medicines.find(m=>String(m.id)===String(row.medId));
+          if (!med) throw new Error('تعذر العثور على أحد الأدوية المختارة.');
+          const qty = Number(row.qty), cost = Number(row.cost), expiry = row.expiry || '';
+          const current = normalizeMedicineLots(med);
+          const lot = {id:makeLotId(),qty,expiryDate:expiry,cost,supplier,receivedAt:date,source:'purchase-invoice'};
+          medicines = medicines.map(m=>String(m.id)===String(med.id)?{...current,lots:[...current.lots,lot],quantity:current.quantity+qty,purchasePrice:cost,expiryDate:expiry||current.expiryDate||'',supplier,updatedAt:date}:m);
+          createdReceipts.push({id:crypto.randomUUID?crypto.randomUUID():'receipt_'+Date.now()+'_'+Math.random().toString(36).slice(2,8),invoiceId,invoiceNo,date,medId:med.id,name:med.name,qty,cost,supplier,lotId:lot.id,expiryDate:expiry,note});
+        }
+        receipts.push(...createdReceipts);
+        if (!saveReceipts() || !saveMedicines()) throw new Error('تعذر حفظ الفاتورة والمخزون.');
+        createdReceipts.forEach(receipt=>postPurchaseAccounting(receipt));
+        if (paid>0) {
+          const payment = {id:crypto.randomUUID?crypto.randomUUID():'payment_'+Date.now()+'_'+Math.random().toString(36).slice(2,8),supplier,amount:paid,note:(invoiceNo?'دفعة فاتورة '+invoiceNo:'دفعة مع فاتورة مشتريات')+(note?' · '+note:''),date,invoiceId,source:'purchase-invoice'};
+          supplierPayments.push(payment); saveSupplierPayments(); postSupplierPaymentAccounting(payment);
+        }
+        closePurchaseInvoice(); renderSuppliers(); showToast('تم حفظ فاتورة المشتريات وتحديث المخزون وترحيل القيود.');
+      } catch(error) {
+        showToast('تعذر حفظ فاتورة المشتريات: '+(error.message||'خطأ غير معروف'));
+      } finally { submit.disabled = false; }
+    });
+
     function supplierNames() {
       const names = [
         ...receipts.map(r => String(r.supplier || '').trim()),
@@ -1940,6 +2066,13 @@ input,select,textarea{border-radius:14px;border:1px solid #E3DCC9;background:#FF
           <button class="btn secondary small" style="margin-top:10px;width:100%" onclick="openSupplierPayment('${safeText(name).replace(/'/g, '&#39;')}')">تسجيل دفعة لهذا المورد</button>
         </div>`;
       }).join('') : '<div class="empty">لا توجد حسابات موردين بعد. سجّل استلام بضاعة باسم المورد أو أضف دفعة جديدة.</div>';
+      const invoiceHistory = document.getElementById('supplierInvoiceHistory');
+      if (invoiceHistory) {
+        const grouped = new Map();
+        receipts.forEach(r => { const key = String(r.invoiceId || r.id); const item = grouped.get(key) || {id:key,supplier:r.supplier||'غير محدد',invoiceNo:r.invoiceNo||'',date:r.date,total:0,items:0}; item.total += (Number(r.qty)||0)*(Number(r.cost)||0); item.items += 1; grouped.set(key,item); });
+        const recentInvoices = [...grouped.values()].sort((a,b)=>new Date(b.date)-new Date(a.date)).slice(0,25);
+        invoiceHistory.innerHTML = recentInvoices.length ? recentInvoices.map(inv=>{ const paid=supplierPayments.filter(p=>String(p.invoiceId||'')===inv.id).reduce((n,p)=>n+(Number(p.amount)||0),0); const due=Math.max(0,inv.total-paid); return `<div class="rep-row"><div><b>${safeText(inv.supplier)}</b><div class="muted">${accountingDateLabel(inv.date)} · ${inv.invoiceNo?'فاتورة '+safeText(inv.invoiceNo):'بدون رقم'} · ${inv.items} صنف</div><small class="muted">مدفوع: ${money(paid)} · متبقٍ: ${money(due)}</small></div><b>${money(inv.total)}</b></div>`; }).join('') : '<div class="muted">لا توجد فواتير مشتريات مسجلة بعد.</div>';
+      }
       const history = document.getElementById('supplierPaymentHistory');
       const recent = [...supplierPayments].sort((a,b) => new Date(b.date)-new Date(a.date)).slice(0,30);
       if (history) history.innerHTML = recent.length ? recent.map(p => `<div class="list-row"><div><b>${safeText(p.supplier)}</b><div class="muted">${new Date(p.date).toLocaleString('ar')}</div>${p.note ? `<small class="muted">${safeText(p.note)}</small>` : ''}</div><b>${money(p.amount)}</b></div>`).join('') : '<div class="muted">لا توجد دفعات مسجلة حتى الآن.</div>';
