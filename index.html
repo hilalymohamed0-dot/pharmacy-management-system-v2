@@ -3,13 +3,12 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="theme-color" content="#0E6B55">
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap">
+  <meta name="theme-color" content="#087f75">
   <title>إيبلا EBLA</title>
   <style>
     :root {
-      --primary: #0E6B55;
-      --primary-dark: #0A5242;
+      --primary: #087f75;
+      --primary-dark: #06665f;
       --gold: #d6a642;
       --bg: #f3f6f7;
       --ink: #24343a;
@@ -44,7 +43,7 @@
     .brand-word strong { color:#173b3b; font-size:29px; letter-spacing:3px; font-weight:800; }
     .brand-word small { color:#82918e; font-size:7px; letter-spacing:1.55px; margin-top:6px; }
     .login-intro { text-align:center; margin-bottom:27px; }
-    .login-kicker { display:inline-block; color:#0E6B55; background:#e9f5f2; border-radius:30px; padding:6px 12px; font-size:11px; font-weight:bold; margin-bottom:13px; }
+    .login-kicker { display:inline-block; color:#087f75; background:#e9f5f2; border-radius:30px; padding:6px 12px; font-size:11px; font-weight:bold; margin-bottom:13px; }
     .login-intro h1 { margin:0; color:#203b3a; font-size:23px; line-height:1.5; }
     .login-intro h1 em { color:#0a8a78; font-style:normal; }
     .login-intro p { margin:7px 0 0; color:#81908d; font-size:12px; line-height:1.8; }
@@ -58,8 +57,8 @@
     .login-input-wrap input::placeholder { color:#aab8b4; }
     .login-submit { display:flex; justify-content:center; align-items:center; gap:12px; width:100%; min-height:51px; margin-top:5px;
       border:0; border-radius:12px; color:#fff; font-weight:bold; font-size:14px; background:linear-gradient(105deg,#0b9581,#087166);
-      box-shadow:0 8px 18px #0E6B5530; transition:transform .18s,box-shadow .18s; }
-    .login-submit:hover { transform:translateY(-1px); box-shadow:0 11px 22px #0E6B5538; }
+      box-shadow:0 8px 18px #087f7530; transition:transform .18s,box-shadow .18s; }
+    .login-submit:hover { transform:translateY(-1px); box-shadow:0 11px 22px #087f7538; }
     .login-submit span { font-size:19px; line-height:1; }
     .login-message { color:#c0392b; font-size:12px; line-height:1.7; min-height:18px; text-align:center; margin:10px 0 0; }
     .login-foot { display:flex; justify-content:center; align-items:center; gap:7px; color:#91a09c; font-size:10px; margin-top:15px; }
@@ -91,7 +90,7 @@
     button { cursor: pointer; }
     header {
       color: white; padding: 23px 18px 20px;
-      background: linear-gradient(135deg, var(--primary), #0A4F42);
+      background: linear-gradient(135deg, var(--primary), #075d59);
       border-radius: 0 0 23px 23px;
     }
     .header-row { display:flex; justify-content:space-between; align-items:center; gap:12px; }
@@ -144,7 +143,7 @@
       width:100%; border:1px solid #dce5e5; border-radius:10px;
       background:white; padding:12px; color:var(--ink); outline:none;
     }
-    input:focus, select:focus, textarea:focus { border-color:var(--primary); box-shadow:0 0 0 3px #0E6B5518; }
+    input:focus, select:focus, textarea:focus { border-color:var(--primary); box-shadow:0 0 0 3px #087f7518; }
     label { display:block; font-size:12px; font-weight:bold; margin:0 0 6px; color:#42565a; }
     .form-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
     .field { min-width:0; }
@@ -172,7 +171,7 @@
     .bulk-bar { position:sticky; top:8px; z-index:4; margin-bottom:12px; border-color:#b9dcd6; }
     .bulk-on .medicine { cursor:pointer; animation:none; }
     .bulk-on .medicine-buttons { display:none; }
-    .medicine.picked { border-color:var(--primary); background:#f1faf8; box-shadow:0 0 0 2px #0E6B5522; }
+    .medicine.picked { border-color:var(--primary); background:#f1faf8; box-shadow:0 0 0 2px #087f7522; }
     .pick-mark { width:24px; height:24px; border-radius:8px; border:2px solid #b9cfcb; display:grid; place-items:center; margin-bottom:8px; color:#fff; font-size:14px; background:#fff; }
     .medicine.picked .pick-mark { background:var(--primary); border-color:var(--primary); }
     .tag.expired { background:#ffedeb; color:var(--danger); }
@@ -245,7 +244,7 @@
     }
 
     /* ───── لمسة إبداعية للواجهة الداخلية ───── */
-    header { position:relative; overflow:hidden; box-shadow:0 10px 28px #0E6B5524; }
+    header { position:relative; overflow:hidden; box-shadow:0 10px 28px #087f7524; }
     header:before, header:after { content:""; position:absolute; border-radius:50%; pointer-events:none; }
     header:before { width:170px; height:170px; top:-85px; left:-45px; background:#d6a6422e; }
     header:after { width:120px; height:120px; bottom:-70px; right:25%; background:#ffffff12; }
@@ -264,7 +263,7 @@
     .stats .card { position:relative; overflow:hidden; transition:transform .15s; animation:rise .45s ease both; }
     .stats .card:active, .quick:active, .medicine:active { transform:scale(.97); }
     .stats .card:after { content:""; position:absolute; top:0; right:0; left:0; height:3px; background:var(--accent,var(--primary)); opacity:.85; }
-    .stats .card:nth-child(1) { --accent:#0E6B55; --tint:#e3f3f0; animation-delay:.03s; }
+    .stats .card:nth-child(1) { --accent:#087f75; --tint:#e3f3f0; animation-delay:.03s; }
     .stats .card:nth-child(2) { --accent:#3a7ca5; --tint:#e4eff7; animation-delay:.08s; }
     .stats .card:nth-child(3) { --accent:#d6a642; --tint:#fbf1d9; animation-delay:.13s; }
     .stats .card:nth-child(4) { --accent:#d9822b; --tint:#fdeedd; animation-delay:.18s; }
@@ -290,94 +289,47 @@
     @keyframes toastIn { from { opacity:0; transform:translate(-50%,12px); } to { opacity:1; transform:translate(-50%,0); } }
 
     @media (prefers-reduced-motion:reduce) { *, *:before, *:after { animation:none!important; transition:none!important; } }
-  
-    /* ═════ EBLA Design System v1 — زمردي · عاجي · ذهبي ═════ */
-    :root{--primary:#0E6B55;--primary-dark:#0A5242;--gold:#B8923A;--bg:#FAF6EC;--ink:#1D2B27;--muted:#66756F;--line:#E6E1D3;--em-soft:#E3F1EC;--shadow:0 1px 2px #1d2b270a,0 6px 18px #1d2b270d;--sbw:262px;--sbc:78px;--sbt:.28s cubic-bezier(.4,0,.2,1)}
-    body{font-family:'Tajawal',Tahoma,Arial,sans-serif;padding-bottom:30px;transition:padding var(--sbt)}
-    header{background:linear-gradient(135deg,#0E6B55,#0A4F42)}
-    .btn{border-radius:12px;transition:transform .12s,background .15s,box-shadow .15s}
-    .btn:hover{box-shadow:0 4px 12px #0e6b5533}
-    .btn.secondary{background:var(--em-soft);color:var(--primary-dark)}.btn.secondary:hover{background:#D3E9E0;box-shadow:none}
-    .btn.light:hover{border-color:var(--gold);background:#F6EEDB;box-shadow:none}
-    .btn.danger:hover{background:#F8D9D4;box-shadow:none}
-    .btn:disabled{opacity:.45;cursor:not-allowed;box-shadow:none;transform:none}
-    .btn:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid #9BD3C0;outline-offset:2px}
-    .card,.form-card,.medicine{border-radius:16px;box-shadow:var(--shadow)}
-    input,select,textarea{border:1.5px solid var(--line);border-radius:12px}
-    input:hover,select:hover,textarea:hover{border-color:#CFC8B4}
-    input:focus,select:focus,textarea:focus{border-color:var(--primary);box-shadow:0 0 0 4px var(--em-soft)}
-    .tag{background:var(--em-soft);color:var(--primary-dark)}
-    .tag.low{background:#FCF3DC;color:#8A6512}.tag.expired{background:#FBEAE7;color:#B4443A}
-    .medicine.picked{background:#F2F9F6}.catalog-result:active{background:var(--em-soft)}
-    .stats .card:nth-child(1){--accent:#0E6B55;--tint:#E3F1EC}.stats .card:nth-child(3){--accent:#B8923A;--tint:#F6EEDB}
-    .cash-table-wrap{max-height:62vh}
-    .cash-table th{position:sticky;top:0;z-index:1;background:#F3EFE2;color:var(--primary-dark)}
-    .cash-table tbody tr:hover td{background:#FCFAF4}
-    .modal-box{border-top:4px solid var(--gold);border-radius:20px}
-    .toast{bottom:26px}
-    .login-submit{background:linear-gradient(105deg,#0E7A62,#0A5242);box-shadow:0 8px 18px #0e6b5530}
-    .login-kicker{color:#0E6B55;background:var(--em-soft)}.login-intro h1 em{color:#0E6B55}
-    .login-input-wrap:focus-within{border-color:#0E6B55;box-shadow:0 0 0 4px #0e6b5514}
-    /* — القائمة الجانبية — */
-    nav.bottom-nav{position:fixed;top:0;bottom:0;right:0;left:auto;width:var(--sbw);z-index:6;display:flex;flex-direction:column;justify-content:flex-start;gap:4px;background:#fff;border-top:0;border-left:1px solid var(--line);box-shadow:none;padding:calc(14px + env(safe-area-inset-top)) 12px calc(14px + env(safe-area-inset-bottom));transition:width var(--sbt),transform var(--sbt)}
-    nav.bottom-nav button[data-page],nav.bottom-nav .sb-toggle{position:relative;display:flex;align-items:center;gap:14px;flex:none;width:100%;height:46px;padding:0 15px;border:0;border-radius:12px;background:none;color:var(--muted);font-size:15px;text-align:right;white-space:nowrap;transition:background var(--sbt),color var(--sbt)}
-    nav.bottom-nav button[data-page]:hover,nav.bottom-nav .sb-toggle:hover{background:var(--bg);color:var(--ink)}
-    nav.bottom-nav button.active{background:var(--em-soft);color:var(--primary-dark);font-weight:700}
-    nav.bottom-nav .ic{width:22px;height:22px;flex:none;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
-    nav.bottom-nav .lb{font-weight:inherit;max-width:180px;overflow:hidden;transition:opacity .22s,max-width var(--sbt)}
-    .sb-brand{display:flex;align-items:center;gap:12px;height:50px;padding:0 15px;margin-bottom:8px;white-space:nowrap;color:var(--primary-dark);font-weight:800;font-size:20px}
-    .sb-pill{flex:none;width:34px;height:19px;border-radius:20px;transform:rotate(-38deg);background:linear-gradient(90deg,#e84b4b 0 50%,#f2bd43 50% 100%);box-shadow:0 3px 8px #00000026;margin-inline:2px}
-    .sb-toggle{margin-top:auto!important}.sb-toggle .ic{transition:transform var(--sbt)}
-    .sb-burger,.sb-scrim{display:none}
-    @media(min-width:821px){
-      body{padding-right:var(--sbw)}
-      main{max-width:1040px}
-      header{border-radius:0 0 23px 23px}
-      body.sb-c{padding-right:var(--sbc)}
-      body.sb-c nav.bottom-nav{width:var(--sbc)}
-      body.sb-c nav.bottom-nav .lb{opacity:0;max-width:0}
-      body.sb-c .sb-toggle .ic{transform:scaleX(-1)}
-      body.sb-c nav.bottom-nav button[data-page]:hover::after,body.sb-c .sb-toggle:hover::after{content:attr(data-l);position:absolute;right:calc(100% + 12px);top:50%;transform:translateY(-50%);background:var(--ink);color:#fff;padding:6px 13px;border-radius:9px;font-size:14px;font-weight:500;white-space:nowrap;pointer-events:none;box-shadow:0 6px 16px #0003}
-      .toast{left:calc(50% - var(--sbw)/2)}
-    }
-    @media(max-height:640px) and (min-width:821px){nav.bottom-nav{overflow-y:auto}}
-    @media(max-width:820px){
-      body{padding-bottom:30px}
-      nav.bottom-nav{width:min(292px,84vw);z-index:9;transform:translateX(100%);box-shadow:-12px 0 40px #0000002a;overflow-y:auto}
-      body.sb-open nav.bottom-nav{transform:none}
-      body.sb-open .sb-scrim{display:block;position:fixed;inset:0;background:#10252673;z-index:8;animation:scrimIn .25s}
-      .sb-toggle{display:none!important}
-      .sb-burger{display:inline-grid;place-items:center;flex:none;width:42px;height:42px;border-radius:12px;border:1px solid #ffffff45;background:#ffffff1f;color:#fff}
-      .sb-burger .ic{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round}
-      .hd-first{display:flex;align-items:flex-start;gap:12px}
-    }
-    @keyframes scrimIn{from{opacity:0}}
-
-    /* ═════ خطوة 1: لمسة الفخامة — الأساس + لوحة التحكم ═════ */
-    header{padding:26px 20px 24px;box-shadow:inset 0 -3px 0 #B8923A,0 14px 34px #0a52422e}
-    header h1{font-size:24px;font-weight:800;letter-spacing:.3px}
-    header p{opacity:.82;letter-spacing:.2px}
-    main{padding:22px 18px}
-    .section-heading{margin:6px 0 20px;align-items:flex-end}
-    .section-heading h2{font-size:21px;font-weight:800;color:var(--primary-dark);letter-spacing:.2px}
-    .section-heading h2:after{content:"";display:block;width:34px;height:3px;border-radius:3px;background:var(--gold);margin-top:8px}
-    .card,.form-card,.medicine{border-radius:18px;box-shadow:0 1px 2px #1d2b270a,0 10px 30px #1d2b270d}
-    .stats{gap:14px}
-    .stats .card{padding:20px 18px;transition:transform .2s,box-shadow .2s,border-color .2s}
-    .stats .card:hover{transform:translateY(-2px);border-color:#E3D3A6;box-shadow:0 14px 34px #1d2b2714}
-    .stats .card:after{display:none}
-    .stats .card .stat-icon,.stat-icon{width:44px;height:44px;border-radius:13px;background:#F6EEDB;color:#9A7728;margin-bottom:14px}
-    .stat-icon .ic,.quick .ic{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
-    .stat-label{font-size:13px;margin-bottom:6px}
-    .stats .card .stat-value,.stat-value{color:var(--ink);font-size:25px;font-weight:800;letter-spacing:.3px;font-variant-numeric:tabular-nums}
-    .quick{display:flex;flex-direction:column;align-items:center;gap:10px;padding:22px 12px;border-radius:18px;font-weight:700;font-size:15px;border:1px solid var(--line);transition:transform .2s,box-shadow .2s,border-color .2s}
-    .quick span{display:grid;place-items:center;width:48px;height:48px;margin:0;border-radius:14px;background:var(--em-soft);color:var(--primary-dark);transition:background .2s,color .2s,transform .2s}
-    .quick:hover{border-color:#E3D3A6;box-shadow:0 14px 34px #1d2b2714;transform:translateY(-2px)}
-    .quick:hover span{background:var(--primary);color:#fff;transform:none}
-    .notice{background:#FBF6E8;border:1px solid #EBDDB4;color:#6E5314;border-radius:16px;padding:14px 16px}
-    .login-card{border-top:3px solid #B8923A;box-shadow:0 30px 80px #0a524224,0 3px 12px #0a524210}
-    .brand-word strong{color:#0A5242}
-    @media(min-width:821px){.stats{grid-template-columns:repeat(3,minmax(0,1fr))}.quick-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+  </style>
+<!-- ===== طبقة تصميم إيبلا: إضافة فقط، ولا تغيّر المنطق ===== -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style id="ebla-theme">
+:root{--primary:#0B6B55;--primary-dark:#095A48;--gold:#B8923A;--bg:#FBF8F1;--ink:#1B2A26;--muted:#6B7A75;--line:#E6DFCE;--shadow:0 1px 2px #1b2a260f,0 6px 18px #1b2a260f}
+body,button,input,select,textarea{font-family:'Tajawal',Tahoma,Arial,sans-serif}
+header{background:linear-gradient(135deg,#0B6B55,#07463a);border-bottom:3px solid var(--gold)}
+.stats .card:nth-child(odd){--accent:#0B6B55;--tint:#E3F2EC}
+.stats .card:nth-child(even){--accent:#B8923A;--tint:#F7EEDA}
+.ico{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;display:block;margin:auto}
+.stat-icon{color:var(--accent,var(--primary))}
+.quick span .ico{width:26px;height:26px;color:var(--primary)}
+.bottom-nav{overflow-x:auto;justify-content:flex-start;scrollbar-width:none}
+.bottom-nav::-webkit-scrollbar{display:none}
+.bottom-nav button{flex:0 0 68px;color:var(--muted)}
+.bottom-nav button span{color:inherit}
+.bottom-nav button.active{color:var(--primary)}
+.bottom-nav button.active span{background:#E3F2EC}
+.sell-hit{min-height:56px}
+.qty-box button{width:40px;height:40px}
+#eblaThemeBtn{width:38px;height:38px;border-radius:12px;border:1px solid #ffffff45;background:#ffffff20;color:#fff;display:grid;place-items:center;padding:0}
+#eblaThemeBtn .ico{width:20px;height:20px}
+/* ---- الوضع الليلي ---- */
+[data-theme="dark"]{--bg:#0F1715;--white:#16211E;--ink:#EAF1EE;--muted:#93A59F;--line:#2A3B36;--primary:#2FB38E;--primary-dark:#7FD9BC;--gold:#D9B45F;--shadow:0 1px 2px #0006,0 6px 18px #0004;color-scheme:dark}
+[data-theme="dark"] header{background:linear-gradient(135deg,#0d3d33,#072a23)}
+[data-theme="dark"] .quick,[data-theme="dark"] .medicine,[data-theme="dark"] .form-card,[data-theme="dark"] .admin-card,[data-theme="dark"] .empty,[data-theme="dark"] .sell-hit,[data-theme="dark"] .bottom-nav,[data-theme="dark"] .catalog-results,[data-theme="dark"] .catalog-result,[data-theme="dark"] .cash-table-wrap,[data-theme="dark"] .btn.light,[data-theme="dark"] .admin-subscription select,[data-theme="dark"] .pick-mark{background:#16211E;color:var(--ink);border-color:var(--line)}
+[data-theme="dark"] input,[data-theme="dark"] select,[data-theme="dark"] textarea{background:#1D2B27;color:var(--ink);border-color:var(--line)}
+[data-theme="dark"] label{color:#B9C9C3}
+[data-theme="dark"] .modal-box{background:#0F1715}
+[data-theme="dark"] .icon-btn,[data-theme="dark"] .qty-box button,[data-theme="dark"] .btn.secondary{background:#1D2B27;color:var(--ink)}
+[data-theme="dark"] .btn.danger{background:#3a1f1b}
+[data-theme="dark"] .cash-table th,[data-theme="dark"] .cash-table .cash-brought{background:#1D2B27;color:var(--ink)}
+[data-theme="dark"] .notice{background:#2E2713;border-color:#4a3f1c;color:#E6CF8C}
+[data-theme="dark"] .tag{background:#163A31;color:#7FD9BC}
+[data-theme="dark"] .tag.low{background:#2E2713;color:#E6CF8C}
+[data-theme="dark"] .medicine.picked{background:#163A31}
+[data-theme="dark"] .bottom-nav button.active span{background:#163A31}
+[data-theme="dark"] .stats .card:nth-child(odd){--tint:#163A31}
+[data-theme="dark"] .stats .card:nth-child(even){--tint:#2E2713}
 </style>
 </head>
 <body>
@@ -421,21 +373,21 @@
     <section class="page active" id="page-home">
       <div class="section-heading"><h2>لوحة التحكم</h2><span class="muted">ملخص المخزون</span></div>
       <div class="stats">
-        <div class="card"><div class="stat-icon"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M10.5 20.5a4.95 4.95 0 0 1-7-7l9-9a4.95 4.95 0 0 1 7 7z"/><path d="m8.5 8.5 7 7"/></svg></div><div class="stat-label">عدد أصناف الأدوية</div><div class="stat-value" id="statCount">0</div></div>
-        <div class="card"><div class="stat-icon"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 8 12 3 3 8v8l9 5 9-5z"/><path d="m3 8 9 5 9-5M12 13v8"/></svg></div><div class="stat-label">إجمالي الوحدات</div><div class="stat-value" id="statUnits">0</div></div>
-        <div class="card"><div class="stat-icon"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h13v4"/><path d="M3 7v11a2 2 0 0 0 2 2h15V9H5a2 2 0 0 1-2-2z"/><circle cx="16.5" cy="14.5" r="1"/></svg></div><div class="stat-label">قيمة المخزون بسعر الشراء</div><div class="stat-value" id="statValue">0 ل.س جديدة</div></div>
-        <div class="card"><div class="stat-icon"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4 2.8 19h18.4zM12 10v4M12 17h.01"/></svg></div><div class="stat-label">أدوية منخفضة الكمية</div><div class="stat-value" id="statLow">0</div></div>
-        <div class="card"><div class="stat-icon"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/><path d="M3 4h2.5l2.2 11h10.6L20.5 8H6.2"/></svg></div><div class="stat-label">مبيعات اليوم</div><div class="stat-value" id="statSales">0 ل.س جديدة</div></div>
-        <div class="card"><div class="stat-icon"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 17 6-6 4 4 8-8M15 7h6v6"/></svg></div><div class="stat-label">ربح اليوم</div><div class="stat-value" id="statProfit">0 ل.س جديدة</div></div>
+        <div class="card"><div class="stat-icon">💊</div><div class="stat-label">عدد أصناف الأدوية</div><div class="stat-value" id="statCount">0</div></div>
+        <div class="card"><div class="stat-icon">📦</div><div class="stat-label">إجمالي الوحدات</div><div class="stat-value" id="statUnits">0</div></div>
+        <div class="card"><div class="stat-icon">💰</div><div class="stat-label">قيمة المخزون بسعر الشراء</div><div class="stat-value" id="statValue">0 ل.س جديدة</div></div>
+        <div class="card"><div class="stat-icon">⚠️</div><div class="stat-label">أدوية منخفضة الكمية</div><div class="stat-value" id="statLow">0</div></div>
+        <div class="card"><div class="stat-icon">🛒</div><div class="stat-label">مبيعات اليوم</div><div class="stat-value" id="statSales">0 ل.س جديدة</div></div>
+        <div class="card"><div class="stat-icon">📈</div><div class="stat-label">ربح اليوم</div><div class="stat-value" id="statProfit">0 ل.س جديدة</div></div>
       </div>
       <div class="notice" id="expiryNotice">سيظهر هنا تنبيه الأدوية القريبة من انتهاء الصلاحية.</div>
       <h2 style="font-size:16px;margin:20px 0 10px">الوصول السريع</h2>
       <div class="quick-grid">
-        <button class="quick" onclick="showPage('sell')"><span><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/><path d="M3 4h2.5l2.2 11h10.6L20.5 8H6.2"/></svg></span>بيع دواء</button>
-        <button class="quick" onclick="openAddForm()"><span><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></span>إضافة دواء</button>
-        <button class="quick" onclick="showPage('inventory')"><span><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg></span>عرض المخزون</button>
+        <button class="quick" onclick="showPage('sell')"><span>🛒</span>بيع دواء</button>
+        <button class="quick" onclick="openAddForm()"><span>➕</span>إضافة دواء</button>
+        <button class="quick" onclick="showPage('inventory')"><span>📋</span>عرض المخزون</button>
       </div>
-      <div class="notice">البيانات تتزامن تلقائياً مع السحابة (Firebase) ويمكن فتحها من أي جهاز بنفس الحساب.</div>
+      <div class="notice">☁️ البيانات تتزامن تلقائياً مع السحابة (Firebase) ويمكن فتحها من أي جهاز بنفس الحساب.</div>
     </section>
 
     <section class="page" id="page-inventory">
@@ -2923,49 +2875,53 @@ $('loginBtn').onclick = async () => {
 $('logoutBtn').onclick = () => { if (confirm('تسجيل الخروج؟')) signOut(auth); };
 </script>
 
-
 <script>
-/* EBLA sidebar — يحوّل الشريط السفلي إلى قائمة جانبية بدون المساس بمنطق التطبيق */
+/* طبقة تصميم إيبلا: أيقونات SVG + الوضع الليلي. لا تلمس بيانات التطبيق. */
 (function(){
-  var nav=document.querySelector('nav.bottom-nav');if(!nav)return;
-  var B=document.body,KEY='ebla_sidebar_collapsed';
-  var P={home:'<path d="M3 11 12 4l9 7v9h-6v-6H9v6H3z"/>',
-  sell:'<circle cx="9" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/><path d="M3 4h2.5l2.2 11h10.6L20.5 8H6.2"/>',
-  inventory:'<path d="M10.5 20.5a4.95 4.95 0 0 1-7-7l9-9a4.95 4.95 0 0 1 7 7z"/><path d="m8.5 8.5 7 7"/>',
-  reports:'<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
-  accounting:'<path d="M3 7a2 2 0 0 1 2-2h13v4"/><path d="M3 7v11a2 2 0 0 0 2 2h15V9H5a2 2 0 0 1-2-2z"/><circle cx="16.5" cy="14.5" r="1"/>',
-  intelligence:'<path d="m12 3 1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/><path d="M19 16v4M17 18h4"/>',
-  debts:'<path d="M5 4h12a2 2 0 0 1 2 2v14H7a2 2 0 0 1-2-2z"/><path d="M9 8h6M9 12h6"/>',
-  suppliers:'<path d="M2 6h11v10H2zM13 9h4l3 3v4h-7"/><circle cx="7" cy="18" r="1.7"/><circle cx="17" cy="18" r="1.7"/>',
-  backup:'<ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/>',
-  'platform-admin':'<path d="M12 3 4 6v6c0 4.5 3.2 7.7 8 9 4.8-1.3 8-4.5 8-9V6z"/><path d="m9 12 2 2 4-4"/>'};
-  var svg=function(p){return '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">'+p+'</svg>'};
-  nav.querySelectorAll('button[data-page]').forEach(function(b){
-    var s=b.querySelector('span'),lab=b.textContent.replace(s?s.textContent:'','').trim();
-    b.setAttribute('data-l',lab);
-    b.innerHTML=svg(P[b.dataset.page]||'<circle cx="12" cy="12" r="8"/>')+'<b class="lb">'+lab+'</b>';
-  });
-  nav.insertAdjacentHTML('afterbegin','<div class="sb-brand"><span class="sb-pill"></span><span class="lb">إيبلا</span></div>');
-  nav.insertAdjacentHTML('beforeend','<button type="button" class="sb-toggle" data-l="طي القائمة" aria-expanded="true">'+svg('<path d="m9 6 6 6-6 6"/>')+'<b class="lb">طي القائمة</b></button>');
-  var tg=nav.querySelector('.sb-toggle');
-  function setC(c){B.classList.toggle('sb-c',c);tg.setAttribute('aria-expanded',String(!c));tg.setAttribute('data-l',c?'توسيع القائمة':'طي القائمة');tg.querySelector('.lb').textContent=c?'توسيع القائمة':'طي القائمة'}
-  try{setC(localStorage.getItem(KEY)==='1')}catch(e){}
-  tg.onclick=function(){var c=!B.classList.contains('sb-c');setC(c);try{localStorage.setItem(KEY,c?'1':'0')}catch(e){}};
-  var hr=document.querySelector('header .header-row');
-  if(hr&&hr.firstElementChild){
-    var f=hr.firstElementChild,w=document.createElement('div');
-    while(f.firstChild)w.appendChild(f.firstChild);
-    f.className='hd-first';
-    var bu=document.createElement('button');bu.type='button';bu.className='sb-burger';bu.setAttribute('aria-label','فتح القائمة');
-    bu.innerHTML='<svg class="ic" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg>';
-    f.appendChild(bu);f.appendChild(w);
-    bu.onclick=function(){B.classList.add('sb-open')};
-  }
-  var sc=document.createElement('div');sc.className='sb-scrim';document.body.appendChild(sc);
-  var close=function(){B.classList.remove('sb-open')};
-  sc.onclick=close;
-  nav.addEventListener('click',function(e){if(e.target.closest('button[data-page]'))close()});
-  document.addEventListener('keydown',function(e){if(e.key==='Escape')close()});
+  try{
+    var P={
+      pill:'<path d="M10.5 20.5l-7-7a4.95 4.95 0 117-7l7 7a4.95 4.95 0 11-7 7zM8.5 8.5l7 7"/>',
+      box:'<path d="M21 8l-9-5-9 5v8l9 5 9-5zM3 8l9 5 9-5M12 13v8"/>',
+      wallet:'<path d="M3 7a2 2 0 012-2h13v4M3 7v11a2 2 0 002 2h15V9H5a2 2 0 01-2-2z"/><circle cx="16.5" cy="14.5" r="1"/>',
+      alert:'<path d="M12 3l10 18H2zM12 10v5M12 18h.01"/>',
+      cart:'<circle cx="9" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/><path d="M2 3h3l2.5 12h11L21 7H6"/>',
+      trend:'<path d="M3 17l6-6 4 4 8-8M15 7h6v6"/>',
+      plus:'<path d="M12 5v14M5 12h14"/>',
+      list:'<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>',
+      home:'<path d="M3 11l9-8 9 8M5 10v10h14V10"/>',
+      chart:'<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
+      line:'<path d="M3 3v18h18M7 15l4-4 3 3 5-6"/>',
+      spark:'<path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8zM19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8z"/>',
+      book:'<path d="M4 4h12a3 3 0 013 3v13H7a3 3 0 01-3-3zM4 17a3 3 0 013-3h12"/>',
+      factory:'<path d="M3 21V9l6 4V9l6 4V4h6v17zM8 17h.01M13 17h.01M18 17h.01"/>',
+      folder:'<path d="M3 6a2 2 0 012-2h4l2 3h8a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2z"/>',
+      shield:'<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/>',
+      moon:'<path d="M20 14.5A8 8 0 019.5 4 8 8 0 1020 14.5z"/>',
+      sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>'
+    };
+    var MAP={'💊':'pill','📦':'box','💰':'wallet','⚠️':'alert','🛒':'cart','📈':'trend','➕':'plus','📋':'list','🏠':'home','📊':'chart','💹':'line','🧠':'spark','📒':'book','🏭':'factory','🗂️':'folder','🛡️':'shield'};
+    function svg(k){return '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true">'+P[k]+'</svg>';}
+    document.querySelectorAll('.stat-icon,.quick span,.bottom-nav button span').forEach(function(el){
+      var k=MAP[el.textContent.trim()]; if(k){el.innerHTML=svg(k);}
+    });
+    /* زر الوضع الليلي في الترويسة */
+    var box=document.querySelector('header .header-row > div:last-child');
+    if(box){
+      var b=document.createElement('button'); b.id='eblaThemeBtn'; b.type='button'; b.setAttribute('aria-label','الوضع الليلي');
+      box.appendChild(b);
+      var apply=function(t){
+        document.documentElement.setAttribute('data-theme',t);
+        b.innerHTML=svg(t==='dark'?'sun':'moon');
+        var m=document.querySelector('meta[name=theme-color]'); if(m){m.content=t==='dark'?'#072a23':'#087f75';}
+      };
+      var saved=null; try{saved=localStorage.getItem('ebla-theme');}catch(e){}
+      apply(saved==='dark'?'dark':'light');
+      b.onclick=function(){
+        var t=document.documentElement.getAttribute('data-theme')==='dark'?'light':'dark';
+        apply(t); try{localStorage.setItem('ebla-theme',t);}catch(e){}
+      };
+    }
+  }catch(e){ console.warn('ebla-theme', e); }
 })();
 </script>
 </body>
