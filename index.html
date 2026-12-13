@@ -3067,5 +3067,100 @@ $('logoutBtn').onclick = () => { if (confirm('تسجيل الخروج؟')) signO
   }catch(e){console.warn('ebla-group1',e);}
 })();
 </script>
+<script>
+/* المجموعة الأولى (تتمة): طلب النواقص عبر واتساب + إغلاق الصندوق اليومي */
+(function(){
+  try{
+    /* ---------- طلب النواقص عبر واتساب ---------- */
+    var act=document.querySelector('#page-inventory .actions');
+    if(act){
+      var wb=document.createElement('button'); wb.className='btn secondary small'; wb.type='button'; wb.textContent='طلب النواقص عبر واتساب';
+      act.appendChild(wb);
+      wb.onclick=function(){
+        var sf=document.getElementById('supplierFilter'), sup=sf?sf.value:'';
+        var low=medicines.filter(function(m){
+          return Number(m.quantity)<=Number(m.minQuantity) && (!sup||String(m.supplier||'').trim()===sup);
+        });
+        if(!low.length){ showToast('لا توجد أدوية منخفضة الكمية'+(sup?' عند هذا المورد.':'.')); return; }
+        var groups={};
+        low.forEach(function(m){ var k=String(m.supplier||'').trim()||'بدون مورد'; (groups[k]=groups[k]||[]).push(m); });
+        var lines=['طلب شراء: أدوية ناقصة'+(sup?' ('+sup+')':''),''];
+        Object.keys(groups).forEach(function(k){
+          if(!sup) lines.push('— '+k+' —');
+          groups[k].forEach(function(m){
+            var q=Number(m.quantity)||0, mn=Number(m.minQuantity)||0;
+            lines.push('• '+m.name+' | المتوفر: '+q+' | المقترح: '+Math.max(mn*2-q,1));
+          });
+          lines.push('');
+        });
+        lines.push('الرجاء تأكيد التوفر والأسعار. شكراً.');
+        window.open('https://wa.me/?text='+encodeURIComponent(lines.join('\n')),'_blank');
+      };
+    }
+
+    /* ---------- إغلاق الصندوق اليومي ---------- */
+    var KEY='ebla_cash_closes_v1';
+    function loadC(){ try{ return JSON.parse(localStorage.getItem(KEY)||'[]'); }catch(e){ return []; } }
+    function saveC(a){ try{ localStorage.setItem(KEY,JSON.stringify(a.slice(-30))); return true; }catch(e){ return false; } }
+    var host=document.getElementById('cashSummary');
+    if(host && typeof cashLedgerEntries==='function'){
+      var card=document.createElement('div'); card.className='form-card'; card.id='eblaCashClose'; card.style.marginBottom='12px';
+      card.innerHTML='<h3 style="margin-top:0">إغلاق الصندوق اليومي</h3><div id="ecInfo"></div>'+
+        '<div class="field" style="margin-top:10px"><label for="ecCounted">المبلغ الفعلي الموجود بالصندوق</label><input id="ecCounted" type="number" inputmode="decimal" min="0" step="any" placeholder="عدّ النقد وأدخل المبلغ"></div>'+
+        '<div id="ecDiff" class="rep-row" style="display:none"></div>'+
+        '<button id="ecSave" class="btn" type="button" style="width:100%;margin-top:6px">حفظ الإغلاق</button>'+
+        '<div id="ecHist" class="muted" style="margin-top:10px"></div>';
+      host.insertAdjacentElement('afterend',card);
+      var st={expected:0};
+      function calc(){
+        var bal=0; cashLedgerEntries('all').forEach(function(x){ bal+=x.direction==='in'?x.amount:-x.amount; });
+        var tin=0,tout=0; cashLedgerEntries('today').forEach(function(x){ if(x.direction==='in') tin+=x.amount; else tout+=x.amount; });
+        st.expected=bal; return {bal:bal,tin:tin,tout:tout};
+      }
+      function diffView(){
+        var v=document.getElementById('ecCounted').value, box=document.getElementById('ecDiff');
+        if(v===''||!isFinite(Number(v))){ box.style.display='none'; return null; }
+        var d=Number(v)-st.expected, c=Math.abs(d)<0.005?'var(--primary)':(d>0?'var(--gold)':'var(--danger)');
+        var t=Math.abs(d)<0.005?'مطابق ✓':(d>0?'زيادة: ':'عجز: ')+money(Math.abs(d));
+        box.style.display='flex'; box.innerHTML='<span>الفرق</span><b></b>'; box.lastChild.textContent=t; box.lastChild.style.color=c;
+        return d;
+      }
+      function update(){
+        var ok=['owner','manager'].indexOf(currentRole)!==-1; card.style.display=ok?'block':'none'; if(!ok) return;
+        var r=calc();
+        document.getElementById('ecInfo').innerHTML=
+          '<div class="rep-row"><span>المتوقع بالصندوق الآن</span><b class="rep-val">'+money(r.bal)+'</b></div>'+
+          '<div class="rep-row"><span>مقبوضات اليوم</span><b class="rep-val">'+money(r.tin)+'</b></div>'+
+          '<div class="rep-row"><span>مدفوعات اليوم</span><b class="rep-val bad">'+money(r.tout)+'</b></div>';
+        var h=loadC().slice(-3).reverse();
+        var hist=document.getElementById('ecHist'); hist.textContent='';
+        if(h.length){
+          hist.appendChild(document.createTextNode('آخر الإغلاقات على هذا الجهاز:'));
+          h.forEach(function(c){
+            var line=document.createElement('div');
+            line.textContent=todayKey(c.date)+' | متوقع '+money(c.expected)+' | فعلي '+money(c.counted)+' | '+(Math.abs(c.diff)<0.005?'مطابق':(c.diff>0?'زيادة ':'عجز ')+money(Math.abs(c.diff)));
+            hist.appendChild(line);
+          });
+        }
+        diffView();
+      }
+      document.getElementById('ecCounted').addEventListener('input',diffView);
+      document.getElementById('ecSave').onclick=function(){
+        calc(); var d=diffView();
+        if(d===null){ showToast('أدخل المبلغ الفعلي الموجود بالصندوق أولاً.'); return; }
+        var list=loadC(); var counted=Number(document.getElementById('ecCounted').value);
+        list.push({date:new Date().toISOString(),expected:st.expected,counted:counted,diff:d});
+        if(saveC(list)){ document.getElementById('ecCounted').value=''; showToast('تم حفظ إغلاق الصندوق.'); update(); }
+        else showToast('تعذر حفظ الإغلاق على هذا الجهاز.');
+      };
+      if(typeof renderCashBox==='function'){
+        var rc=renderCashBox;
+        renderCashBox=function(){ var r=rc.apply(this,arguments); update(); return r; };
+      }
+      update();
+    }
+  }catch(e){ console.warn('ebla-group1b',e); }
+})();
+</script>
 </body>
 </html>
