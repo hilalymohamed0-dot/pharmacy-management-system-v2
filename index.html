@@ -1652,6 +1652,7 @@ input,select,textarea{border-radius:14px;border:1px solid #E3DCC9;background:#FF
       sales.push(sale);
       if (!saveSales()) { sales = oldSales; medicines = oldMeds; return; }
       if (!saveMedicines()) { sales = oldSales; medicines = oldMeds; saveSales(); return; }
+      postSaleAccounting(sale);
       cart = [];
       closeCheckout();
       showToast(method === 'credit' && sale.remaining > 0 ? 'تم البيع الآجل، المتبقي: ' + money(sale.remaining) : 'تم البيع: ' + money(total));
@@ -1746,6 +1747,7 @@ input,select,textarea{border-radius:14px;border:1px solid #E3DCC9;background:#FF
       sale.payments = Array.isArray(sale.payments) ? sale.payments : [];
       sale.payments.push({ id: String(Date.now()), date: now, amount, note: 'دفعة مسجلة' });
       if (!saveSales()) { sales = JSON.parse(old); return; }
+      postDebtCollectionAccounting(sale, sale.payments[sale.payments.length - 1]);
       renderDebts(); renderSell(); renderDashboard();
       showToast('تم تسجيل الدفعة: ' + money(amount));
     }
@@ -1760,6 +1762,7 @@ input,select,textarea{border-radius:14px;border:1px solid #E3DCC9;background:#FF
       sales = sales.filter(x => x.id !== id);
       if (!saveSales()) { sales = oldSales; medicines = oldMeds; return; }
       if (!saveMedicines()) { sales = oldSales; medicines = oldMeds; saveSales(); return; }
+      reverseSaleAccounting(sale);
       renderDebts();
       showToast('تم إلغاء البيع وإرجاع الكميات.');
     }
@@ -1796,9 +1799,10 @@ input,select,textarea{border-radius:14px;border:1px solid #E3DCC9;background:#FF
       const now = new Date().toISOString();
       const lot = { id: makeLotId(), qty: q, expiryDate: exp || '', cost, supplier, receivedAt: now, source: 'purchase' };
       medicines = medicines.map(x => x.id === id ? { ...current, lots: [...current.lots, lot], quantity: current.quantity + q, purchasePrice: cost, salePrice: price, expiryDate: exp || current.expiryDate || '', supplier, updatedAt: now } : x);
-      receipts.push({ id: crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random(), date: now, medId: id, name: m.name, qty: q, cost, supplier, lotId: lot.id, expiryDate: lot.expiryDate });
+      const receipt = { id: crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random(), date: now, medId: id, name: m.name, qty: q, cost, supplier, lotId: lot.id, expiryDate: lot.expiryDate };
+      receipts.push(receipt);
       saveReceipts();
-      if (saveMedicines()) { closeReceive(); showToast('تم استلام ' + number(q) + ' من ' + m.name); }
+      if (saveMedicines()) { postPurchaseAccounting(receipt); closeReceive(); showToast('تم استلام ' + number(q) + ' من ' + m.name); }
     }
 
     document.getElementById('receiveForm').addEventListener('submit', function(event) {
@@ -1960,8 +1964,10 @@ input,select,textarea{border-radius:14px;border:1px solid #E3DCC9;background:#FF
       const note = document.getElementById('supplierPaymentNote').value.trim();
       if (!supplier) return showToast('أدخل اسم المورد.');
       if (!Number.isFinite(amount) || amount <= 0) return showToast('أدخل مبلغ دفعة صحيحاً أكبر من صفر.');
-      supplierPayments.push({ id: crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random(), supplier, amount, note, date: new Date().toISOString() });
+      const payment = { id: crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random(), supplier, amount, note, date: new Date().toISOString() };
+      supplierPayments.push(payment);
       if (saveSupplierPayments()) {
+        postSupplierPaymentAccounting(payment);
         closeSupplierPayment();
         renderSuppliers();
         showToast('تم تسجيل دفعة المورد بنجاح.');
@@ -2077,7 +2083,7 @@ input,select,textarea{border-radius:14px;border:1px solid #E3DCC9;background:#FF
       item.paymentStatus = 'paid';
       item.paidAt = new Date().toISOString();
       item.settledByRole = currentRole;
-      if (saveCashTransactions()) { renderCashBox(); renderAccounting(); showToast('تم تسديد المصروف وتسجيل خروجه من الصندوق.'); }
+      if (saveCashTransactions()) { postAccruedExpenseSettlement(item); renderCashBox(); renderAccounting(); showToast('تم تسديد المصروف وتسجيل خروجه من الصندوق.'); }
     }
 
     document.getElementById('cashType')?.addEventListener('change', function() {
@@ -2095,8 +2101,9 @@ input,select,textarea{border-radius:14px;border:1px solid #E3DCC9;background:#FF
       const paymentStatus = type === 'expense' ? (document.getElementById('expensePaymentStatus')?.value || 'paid') : '';
       if (!Number.isFinite(amount) || amount <= 0 || !category) { showToast('أدخل مبلغاً صحيحاً وبيان الحركة.'); return; }
       if (type === 'opening' && cashTransactions.some(x => x.type === 'opening')) { showToast('تم تسجيل الرصيد الافتتاحي مسبقاً. لتصحيح الرصيد سجّل حركة تسوية واضحة بدلاً من إضافة افتتاحي ثانٍ.'); return; }
-      cashTransactions.push({ id: crypto.randomUUID ? crypto.randomUUID() : 'cash_' + Date.now() + '_' + Math.random().toString(36).slice(2,8), type, amount, category, note, paymentStatus, date: new Date().toISOString(), createdByRole: currentRole });
-      if (saveCashTransactions()) { this.reset(); const paymentField = document.getElementById('expensePaymentField'); if (paymentField) paymentField.style.display = document.getElementById('cashType').value === 'expense' ? 'block' : 'none'; renderCashBox(); showToast('تم حفظ حركة الصندوق.'); }
+      const tx = { id: crypto.randomUUID ? crypto.randomUUID() : 'cash_' + Date.now() + '_' + Math.random().toString(36).slice(2,8), type, amount, category, note, paymentStatus, date: new Date().toISOString(), createdByRole: currentRole };
+      cashTransactions.push(tx);
+      if (saveCashTransactions()) { postCashTransactionAccounting(tx); this.reset(); const paymentField = document.getElementById('expensePaymentField'); if (paymentField) paymentField.style.display = document.getElementById('cashType').value === 'expense' ? 'block' : 'none'; renderCashBox(); showToast('تم حفظ حركة الصندوق.'); }
     });
 
     // ===== Double-entry accounting foundation v1 =====
@@ -2117,6 +2124,60 @@ input,select,textarea{border-radius:14px;border:1px solid #E3DCC9;background:#FF
     let journalDraftRows = [{account:'101',debit:'',credit:''},{account:'301',debit:'',credit:''}];
     const journalMoney = n => (Number(n)||0).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
     function journalRowsAll(){ return cashTransactions.filter(x=>x && x.type==='journal' && Array.isArray(x.lines)); }
+    // Automatic posting bridge: each source transaction gets one linked journal entry.
+    function postLinkedJournal(sourceType, sourceId, date, description, lines){
+      if(!sourceId || !Array.isArray(lines) || lines.length<2) return false;
+      if(cashTransactions.some(x=>x && x.type==='journal' && x.sourceType===sourceType && String(x.sourceId)===String(sourceId))) return true;
+      const clean=lines.filter(l=>(Number(l.debit)||0)>0 || (Number(l.credit)||0)>0).map(l=>({account:String(l.account),debit:Number(l.debit)||0,credit:Number(l.credit)||0}));
+      const debit=clean.reduce((n,l)=>n+l.debit,0), credit=clean.reduce((n,l)=>n+l.credit,0);
+      if(clean.length<2 || debit<=0 || Math.abs(debit-credit)>=0.005 || clean.some(l=>!EBLA_ACCOUNTS.some(a=>a.code===l.account) || l.debit<0 || l.credit<0 || ((l.debit>0)===(l.credit>0)))) { showToast('تعذر ترحيل العملية محاسبياً: راجع الحسابات والمبالغ.'); return false; }
+      cashTransactions.push({id:'auto_journal_'+sourceType+'_'+String(sourceId),type:'journal',sourceType,sourceId:String(sourceId),date:date||new Date().toISOString(),description,category:'قيد آلي',amount:debit,lines:clean,autoGenerated:true,createdByRole:currentRole});
+      if(!saveCashTransactions()){cashTransactions=cashTransactions.filter(x=>!(x && x.type==='journal' && x.sourceType===sourceType && String(x.sourceId)===String(sourceId)));return false;}
+      return true;
+    }
+    function postSaleAccounting(sale){
+      const total=Number(sale.total)||0, paid=Math.max(0,Number(sale.paid)||0), remaining=Math.max(0,Number(sale.remaining)||0);
+      const cost=(sale.items||[]).reduce((n,it)=>n+(Number(it.cost)||0)*(Number(it.qty)||0),0);
+      const lines=[]; if(paid>0)lines.push({account:'101',debit:paid,credit:0}); if(remaining>0)lines.push({account:'110',debit:remaining,credit:0});
+      lines.push({account:'401',debit:0,credit:total});
+      if(cost>0){lines.push({account:'501',debit:cost,credit:0},{account:'120',debit:0,credit:cost});}
+      return postLinkedJournal('sale',sale.id,sale.date,'فاتورة بيع '+String(sale.id).slice(-8),lines);
+    }
+    function postDebtCollectionAccounting(sale,payment){
+      if(!payment)return false; const amount=Number(payment.amount)||0;
+      return postLinkedJournal('debt_collection',payment.id,payment.date,'تحصيل من الزبون '+(sale.customerName||''),[{account:'101',debit:amount,credit:0},{account:'110',debit:0,credit:amount}]);
+    }
+    function reverseSaleAccounting(sale){
+      const paymentIds=new Set((sale.payments||[]).map(p=>String(p.id)));
+      const originals=journalRowsAll().filter(j=>(j.sourceType==='sale' && String(j.sourceId)===String(sale.id)) || (j.sourceType==='debt_collection' && paymentIds.has(String(j.sourceId))));
+      originals.forEach(j=>{
+        const reversalId='cancel_'+String(sale.id)+'_'+String(j.id);
+        if(cashTransactions.some(x=>x && x.type==='journal' && String(x.sourceId)===reversalId))return;
+        const reversed=(j.lines||[]).map(l=>({account:l.account,debit:Number(l.credit)||0,credit:Number(l.debit)||0}));
+        const debit=reversed.reduce((n,l)=>n+l.debit,0);
+        cashTransactions.push({id:'auto_reverse_'+reversalId,type:'journal',sourceType:'sale_reversal',sourceId:reversalId,date:new Date().toISOString(),description:'عكس قيد إلغاء الفاتورة '+String(sale.id).slice(-8),category:'قيد عكسي آلي',amount:debit,lines:reversed,autoGenerated:true,createdByRole:currentRole});
+      });
+      saveCashTransactions();
+    }
+    function postPurchaseAccounting(receipt){
+      const amount=(Number(receipt.qty)||0)*(Number(receipt.cost)||0); if(amount<=0)return false;
+      return postLinkedJournal('purchase_receipt',receipt.id,receipt.date,'استلام بضاعة من '+(receipt.supplier||'مورد غير محدد'),[{account:'120',debit:amount,credit:0},{account:'201',debit:0,credit:amount}]);
+    }
+    function postSupplierPaymentAccounting(payment){
+      const amount=Number(payment.amount)||0; if(amount<=0)return false;
+      return postLinkedJournal('supplier_payment',payment.id,payment.date,'دفعة للمورد '+payment.supplier,[{account:'201',debit:amount,credit:0},{account:'101',debit:0,credit:amount}]);
+    }
+    function postCashTransactionAccounting(tx){
+      const amount=Number(tx.amount)||0; if(amount<=0)return false;
+      if(tx.type==='expense') return postLinkedJournal('cash_expense',tx.id,tx.date,'مصروف: '+tx.category,tx.paymentStatus==='unpaid'?[{account:'601',debit:amount,credit:0},{account:'202',debit:0,credit:amount}]:[{account:'601',debit:amount,credit:0},{account:'101',debit:0,credit:amount}]);
+      if(tx.type==='income') return postLinkedJournal('other_income',tx.id,tx.date,'إيراد آخر: '+tx.category,[{account:'101',debit:amount,credit:0},{account:'402',debit:0,credit:amount}]);
+      if(tx.type==='withdrawal') return postLinkedJournal('owner_withdrawal',tx.id,tx.date,'مسحوبات المالك',[{account:'302',debit:amount,credit:0},{account:'101',debit:0,credit:amount}]);
+      return false; // Opening balances remain deliberate manual journal entries.
+    }
+    function postAccruedExpenseSettlement(tx){
+      const amount=Number(tx.amount)||0; if(amount<=0)return false;
+      return postLinkedJournal('expense_settlement',tx.id,tx.paidAt||new Date().toISOString(),'تسديد مصروف مستحق: '+tx.category,[{account:'202',debit:amount,credit:0},{account:'101',debit:0,credit:amount}]);
+    }
     function renderJournalEditor(){
       const host=document.getElementById('journalLinesEditor'); if(!host)return;
       host.innerHTML=journalDraftRows.map((r,i)=>`<div class="form-card" style="padding:10px;margin:8px 0;border:1px solid var(--border)">
