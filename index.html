@@ -351,6 +351,18 @@ body.e-open .e-scrim{opacity:1;pointer-events:auto}
 .e-item.active{background:#E3F2EC;color:var(--primary);font-weight:800}
 [data-theme="dark"] .e-item:active,[data-theme="dark"] .e-item:hover,[data-theme="dark"] .e-item.active{background:#163A31}
 @media (prefers-reduced-motion:reduce){.e-side,.e-scrim{transition:none}}
+
+/* ---- المجموعة الأولى: صلاحية + تراجع + مسح ---- */
+.medicine.exp-red{border-inline-start:5px solid #B3402F}
+.medicine.exp-orange{border-inline-start:5px solid #D9822B}
+.medicine.exp-yellow{border-inline-start:5px solid #D9B45F}
+.tag.orange{background:#FDEEDD;color:#A8540F}
+[data-theme="dark"] .tag.orange{background:#3a2412;color:#F2B27A}
+.e-undo{position:fixed;z-index:70;left:50%;bottom:92px;transform:translateX(-50%);display:none;align-items:center;gap:12px;max-width:92%;background:#1B2A26;color:#fff;padding:10px 12px 10px 16px;border-radius:30px;box-shadow:0 8px 24px #0004;font-size:13px}
+.e-undo.show{display:flex}
+.e-undo button{background:#D9B45F;color:#1B1606;border:0;border-radius:20px;padding:8px 16px;font-weight:800;min-height:36px}
+body.e-scan-ok{box-shadow:inset 0 0 0 5px #2F7D4F}
+body.e-scan-bad{box-shadow:inset 0 0 0 5px #B3402F}
 </style>
 </head>
 <body>
@@ -2974,6 +2986,85 @@ $('logoutBtn').onclick = () => { if (confirm('تسجيل الخروج؟')) signO
     scrim.onclick=close;
     document.addEventListener('keydown',function(e){if(e.key==='Escape')close();});
   }catch(e){console.warn('ebla-menu',e);}
+})();
+</script>
+<script>
+/* المجموعة الأولى: صوت المسح، ألوان الصلاحية، زر التراجع. تلفّ دوال التطبيق دون تعديلها. */
+(function(){
+  try{
+    var AC=window.AudioContext||window.webkitAudioContext, ctx=null;
+    function tone(f,t,d){ if(!AC) return; ctx=ctx||new AC(); var o=ctx.createOscillator(),g=ctx.createGain(); o.frequency.value=f; o.type='sine'; g.gain.setValueAtTime(.18,ctx.currentTime+t); g.gain.exponentialRampToValueAtTime(.001,ctx.currentTime+t+d); o.connect(g); g.connect(ctx.destination); o.start(ctx.currentTime+t); o.stop(ctx.currentTime+t+d); }
+    function scanFeedback(ok){
+      try{
+        if(ok){ tone(1100,0,.12); if(navigator.vibrate) navigator.vibrate(40); }
+        else { tone(300,0,.14); tone(240,.18,.2); if(navigator.vibrate) navigator.vibrate([80,60,80]); }
+        var c=ok?'e-scan-ok':'e-scan-bad'; document.body.classList.add(c); setTimeout(function(){document.body.classList.remove(c);},350);
+      }catch(e){}
+    }
+    if(typeof handleBarcode==='function'){
+      var hb=handleBarcode;
+      handleBarcode=function(code,fromTyping){
+        var ok=false; try{ ok=medicines.some(function(m){return hasBarcode(m,code);}); }catch(e){}
+        scanFeedback(ok);
+        return hb.apply(this,arguments);
+      };
+    }
+    /* ألوان الصلاحية */
+    function decorate(){
+      try{
+        var cards=document.querySelectorAll('#medicineList .medicine'); if(!cards.length||!window.lastShown&&typeof lastShown==='undefined') return;
+        var today=new Date(); today.setHours(0,0,0,0);
+        cards.forEach(function(card,i){
+          var m=lastShown[i]; if(!m) return;
+          var lots=(normalizeMedicineLots(m).lots||[]).filter(function(l){return l.qty>0&&l.expiryDate;});
+          if(!lots.length) return;
+          var days=Math.min.apply(null,lots.map(function(l){return Math.round((new Date(l.expiryDate+'T00:00:00')-today)/86400000);}));
+          card.classList.remove('exp-red','exp-orange','exp-yellow');
+          if(days<0) card.classList.add('exp-red');
+          else if(days<=30){ card.classList.add('exp-orange');
+            card.querySelectorAll('.tag.low').forEach(function(t){ if(t.textContent.indexOf('قريب الصلاحية')!==-1){ t.textContent='ينتهي خلال '+days+' يوم'; t.classList.add('orange'); }});
+          }
+          else if(days<=90) card.classList.add('exp-yellow');
+        });
+      }catch(e){}
+    }
+    if(typeof renderInventory==='function'){
+      var ri=renderInventory;
+      renderInventory=function(){ var r=ri.apply(this,arguments); decorate(); return r; };
+    }
+    /* زر التراجع */
+    var bar=document.createElement('div'); bar.className='e-undo'; bar.setAttribute('role','status');
+    bar.innerHTML='<span></span><button type="button">تراجع</button>'; document.body.appendChild(bar);
+    var timer=null, undoFn=null;
+    function offer(msg,fn){
+      var t=document.getElementById('toast'); if(t) t.style.display='none';
+      bar.firstChild.textContent=msg; undoFn=fn; bar.classList.add('show');
+      clearTimeout(timer); timer=setTimeout(function(){bar.classList.remove('show');undoFn=null;},6000);
+    }
+    bar.lastChild.onclick=function(){
+      var f=undoFn; bar.classList.remove('show'); undoFn=null; if(!f) return;
+      f();
+      ['renderInventory','renderDashboard','renderSell','renderDebts','renderReports'].forEach(function(n){ try{ if(typeof window[n]==='function') window[n](); }catch(e){} });
+      showToast('تم التراجع.');
+    };
+    function snap(){ return {m:JSON.parse(JSON.stringify(medicines)), s:JSON.parse(JSON.stringify(sales))}; }
+    function lastToast(){ var t=document.getElementById('toast'); return t?t.textContent:''; }
+    function wrap(name,changed,undoMsgFallback){
+      if(typeof window[name]!=='function') return;
+      var orig=window[name];
+      window[name]=function(){
+        var before=snap(), nM=medicines.length, nS=sales.length;
+        var r=orig.apply(this,arguments);
+        if(changed(nM,nS)){
+          offer(lastToast()||undoMsgFallback,function(){ medicines=before.m; sales=before.s; saveSales(); saveMedicines(); });
+        }
+        return r;
+      };
+    }
+    wrap('confirmCheckout',function(nM,nS){return sales.length>nS;},'تم البيع.');
+    wrap('cancelSale',function(nM,nS){return sales.length<nS;},'تم إلغاء البيع.');
+    wrap('deleteMedicine',function(nM,nS){return medicines.length<nM;},'تم حذف الدواء.');
+  }catch(e){console.warn('ebla-group1',e);}
 })();
 </script>
 </body>
