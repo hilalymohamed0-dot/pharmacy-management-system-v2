@@ -2888,11 +2888,12 @@ input,select,textarea{border-radius:14px;border:1px solid #E3DCC9;background:#FF
     function exportBackup() {
       try {
         const payload = {
-          app: 'pharmacy-management-system', version: 6,
+          app: 'pharmacy-management-system', version: 7,
           exportedAt: new Date().toISOString(),
           pharmacyId: window.EBLA_ACTIVE_PHARMACY_ID || null,
           pharmacyName: window.EBLA_ACTIVE_PHARMACY_NAME || null,
-          medicines, sales, receipts, supplierPayments, cashTransactions, purchaseOrders
+          medicines, sales, receipts, supplierPayments, cashTransactions, purchaseOrders,
+          cashCloses: (window.EBLA_loadCashCloses ? window.EBLA_loadCashCloses() : [])
         };
         const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
         const url = URL.createObjectURL(blob);
@@ -2932,7 +2933,8 @@ input,select,textarea{border-radius:14px;border:1px solid #E3DCC9;background:#FF
             ...(Array.isArray(data.receipts) ? [['استلام البضاعة', receipts.length, data.receipts.length]] : []),
             ...(Array.isArray(data.supplierPayments) ? [['دفعات الموردين', supplierPayments.length, data.supplierPayments.length]] : []),
             ...(Array.isArray(data.cashTransactions) ? [['حركات الصندوق', cashTransactions.length, data.cashTransactions.length]] : []),
-            ['طلبات الشراء', purchaseOrders.length, Array.isArray(data.purchaseOrders) ? data.purchaseOrders.length : 0]
+            ['طلبات الشراء', purchaseOrders.length, Array.isArray(data.purchaseOrders) ? data.purchaseOrders.length : 0],
+            ['إغلاقات الصندوق', (window.EBLA_loadCashCloses ? window.EBLA_loadCashCloses() : []).length, Array.isArray(data.cashCloses) ? data.cashCloses.length : 0]
           ];
           const msg = '⚠️ ستُستبدل البيانات التالية بما في الملف، وما ليس في الملف سيُحذف نهائياً من هذا الجهاز ومن السحابة لكل الأجهزة:\n\n'
             + parts.map(x => '• ' + x[0] + ': الحالي ' + x[1] + ' ← في الملف ' + x[2]).join('\n')
@@ -2945,6 +2947,7 @@ input,select,textarea{border-radius:14px;border:1px solid #E3DCC9;background:#FF
           if (Array.isArray(data.supplierPayments)) { supplierPayments = data.supplierPayments; saveSupplierPayments(); }
           if (Array.isArray(data.cashTransactions)) { cashTransactions = data.cashTransactions; saveCashTransactions(); }
           purchaseOrders = Array.isArray(data.purchaseOrders) ? data.purchaseOrders : []; savePurchaseOrders();
+          if (window.saveCashCloses) window.saveCashCloses(Array.isArray(data.cashCloses) ? data.cashCloses : []);
           if (saveMedicines()) showToast('تمت استعادة النسخة الاحتياطية.');
         } catch (error) {
           showToast('ملف النسخة الاحتياطية غير صالح.');
@@ -3041,7 +3044,8 @@ const K = {
   receipts:         { key: RECEIPTS_KEY,          get: () => receipts,         set: v => { receipts = v; } },
   supplierPayments: { key: SUPPLIER_PAYMENTS_KEY, get: () => supplierPayments, set: v => { supplierPayments = v; } },
   cashTransactions: { key: CASH_TRANSACTIONS_KEY, get: () => cashTransactions, set: v => { cashTransactions = v; } },
-  purchaseOrders:   { key: PURCHASE_ORDERS_KEY, get: () => purchaseOrders, set: v => { purchaseOrders = v; } }
+  purchaseOrders:   { key: PURCHASE_ORDERS_KEY, get: () => purchaseOrders, set: v => { purchaseOrders = v; } },
+  cashCloses:       { key: null, get: () => window.EBLA_loadCashCloses ? window.EBLA_loadCashCloses() : [], set: v => { if (window.EBLA_saveCashCloses) window.EBLA_saveCashCloses(v); } }
 };
 const kinds = Object.keys(K);
 const cloud = {}, ready = {};
@@ -3049,6 +3053,7 @@ let unsubs = [], gateTimer = null, catalogUnsub = null;
 let sharedDrugCatalog = [];
 let catalogReady = false;
 let cashCloudUnavailable = false;
+let cashCloseCloudUnavailable = false;
 const $ = id => document.getElementById(id);
 
 function tenantCollection(kind) {
@@ -3074,13 +3079,16 @@ function activateTenantStorage(pharmacyId) {
     receipts: 'ebla_' + pharmacyId + '_receipts_v2',
     supplierPayments: 'ebla_' + pharmacyId + '_supplierPayments_v2',
     cashTransactions: 'ebla_' + pharmacyId + '_cashTransactions_v1',
-    purchaseOrders: 'ebla_' + pharmacyId + '_purchaseOrders_v1'
+    purchaseOrders: 'ebla_' + pharmacyId + '_purchaseOrders_v1',
+    cashCloses: 'ebla_' + pharmacyId + '_cashCloses_v1'
   };
   const values = {};
   for (const kind of kinds) {
     const stored = tenantStorageGet(newKeys[kind]);
     if (stored !== null) {
       try { values[kind] = JSON.parse(stored); } catch (e) { values[kind] = []; }
+    } else if (kind === 'cashCloses' && window.EBLA_loadCashCloses) {
+      values[kind] = window.EBLA_loadCashCloses();
     } else values[kind] = [];
   }
   STORAGE_KEY = newKeys.medicines; SALES_KEY = newKeys.sales;
@@ -3091,6 +3099,7 @@ function activateTenantStorage(pharmacyId) {
   }
   for (const kind of kinds) { ready[kind] = false; cloud[kind] = {}; }
   cashCloudUnavailable = false;
+  cashCloseCloudUnavailable = false;
   rerender();
 }
 
@@ -3324,30 +3333,39 @@ async function push(kind) {
     cloud[kind] = next;
   } catch (e) {
     if (kind === 'cashTransactions') cashCloudUnavailable = true;
-    showToast('تعذر مزامنة ' + (kind === 'cashTransactions' ? 'حركات الصندوق' : 'البيانات') + ' مع Firebase: ' + (e.code || e.message || 'خطأ غير معروف'));
-    if (kind === 'cashTransactions') $('connectionStatus').textContent = '● الصندوق محلي فقط — تحقق من قواعد Firebase';
+    if (kind === 'cashCloses') cashCloseCloudUnavailable = true;
+    showToast('تعذر مزامنة ' + (kind === 'cashTransactions' ? 'حركات الصندوق' : kind === 'cashCloses' ? 'إغلاقات الصندوق' : 'البيانات') + ' مع Firebase: ' + (e.code || e.message || 'خطأ غير معروف'));
+    if (kind === 'cashTransactions' || kind === 'cashCloses') $('connectionStatus').textContent = '● بيانات الصندوق غير مكتملة المزامنة — تحقق من قواعد Firebase';
   }
 }
 
 // الحفظ المحلي اختياري؛ مزامنة Firestore هي المرجع الأساسي لكل صيدلية.
 const wrap = (fn, kind) => { const orig = window[fn]; window[fn] = function () { const ok = orig.apply(this, arguments); if (ok) push(kind); return ok; }; };
-wrap('saveMedicines', 'medicines'); wrap('saveSales', 'sales'); wrap('saveReceipts', 'receipts'); wrap('saveSupplierPayments', 'supplierPayments'); wrap('saveCashTransactions', 'cashTransactions'); wrap('savePurchaseOrders', 'purchaseOrders');
+wrap('saveMedicines', 'medicines'); wrap('saveSales', 'sales'); wrap('saveReceipts', 'receipts'); wrap('saveSupplierPayments', 'supplierPayments'); wrap('saveCashTransactions', 'cashTransactions'); wrap('savePurchaseOrders', 'purchaseOrders'); wrap('saveCashCloses', 'cashCloses');
 
-function rerender() { try { renderDashboard(); renderInventory(); renderSell(); renderReports(); renderDebts(); renderAccounting(); renderEblaIntelligence(); renderPurchasing(); } catch (e) {} }
+function rerender() { try { renderDashboard(); renderInventory(); renderSell(); renderReports(); renderDebts(); renderAccounting(); renderEblaIntelligence(); renderPurchasing(); if (window.EBLA_refreshCashClose) window.EBLA_refreshCashClose(); } catch (e) {} }
 
 function onSnap(kind, snap) {
   const docs = snap.docs.map(d => { const x = d.data(); if (x.id == null) x.id = d.id; return x; });
   const cm = toMap(docs);
   const local = K[kind].get();
   cloud[kind] = cm; ready[kind] = true;
-  if (!same(cm, toMap(local))) {
+  if (kind === 'cashCloses') {
+    // إغلاقات الصندوق سجلات تراكمية: لا نحذف سجلاً محلياً لم يصل للسحابة بعد.
+    const merged = new Map(docs.map(x => [String(x.id), x]));
+    (Array.isArray(local) ? local : []).forEach(x => { if (x && x.id != null && !merged.has(String(x.id))) merged.set(String(x.id), x); });
+    const arr = Array.from(merged.values()).sort((a, b) => String(a.date || '').localeCompare(String(b.date || '')));
+    if (!same(toMap(arr), toMap(local))) { K[kind].set(arr); tenantStorageSet(K[kind].key, JSON.stringify(arr)); rerender(); }
+    if (Object.keys(toMap(arr)).length > Object.keys(cm).length) push('cashCloses');
+    cashCloseCloudUnavailable = false;
+  } else if (!same(cm, toMap(local))) {
     const arr = docs.slice().sort((a, b) => String(a.date || a.createdAt || '').localeCompare(String(b.date || b.createdAt || '')));
     K[kind].set(kind === 'medicines' ? normalizeAllMedicineLots(arr) : arr);
     tenantStorageSet(K[kind].key, JSON.stringify(K[kind].get()));
     rerender();
   }
   if (kind === 'cashTransactions') cashCloudUnavailable = false;
-  $('connectionStatus').textContent = cashCloudUnavailable ? '● الصندوق محلي فقط — تحقق من قواعد Firebase' : (snap.metadata.fromCache ? '● محلي (بانتظار السحابة)' : '● متزامن');
+  $('connectionStatus').textContent = (cashCloudUnavailable || cashCloseCloudUnavailable) ? '● بيانات الصندوق غير مكتملة المزامنة — تحقق من قواعد Firebase' : (snap.metadata.fromCache ? '● محلي (بانتظار السحابة)' : '● متزامن');
   checkGate();
 }
 
@@ -3391,7 +3409,7 @@ window.resetTrialPharmacyData = async function () {
     status.textContent = 'تم إلغاء التصفير. لم تُحذف أي بيانات.';
     return;
   }
-  if (!confirm('تأكيد أخير: سيتم حذف بيانات هذه الصيدلية التجريبية فقط من المجموعات التشغيلية الست (الأدوية والمبيعات واستلامات المشتريات ودفعات الموردين وحركات الصندوق وطلبات الشراء، بما فيها القيود المحاسبية المخزنة ضمن حركات الصندوق). ستبقى بيانات الصيدلية وإعداداتها والمستخدمون والصلاحيات وقاعدة الأدوية المشتركة. لا يمكن التراجع إلا باستعادة النسخة الاحتياطية. هل تريد الحذف الآن؟')) {
+  if (!confirm('تأكيد أخير: سيتم حذف بيانات هذه الصيدلية التجريبية فقط من المجموعات التشغيلية السبع (الأدوية والمبيعات واستلامات المشتريات ودفعات الموردين وحركات الصندوق وطلبات الشراء وإغلاقات الصندوق اليومية، بما فيها القيود المحاسبية المخزنة ضمن حركات الصندوق). ستبقى بيانات الصيدلية وإعداداتها والمستخدمون والصلاحيات وقاعدة الأدوية المشتركة. لا يمكن التراجع إلا باستعادة النسخة الاحتياطية. هل تريد الحذف الآن؟')) {
     status.textContent = 'تم إلغاء التصفير. لم تُحذف أي بيانات.';
     return;
   }
@@ -3433,6 +3451,7 @@ window.resetTrialPharmacyData = async function () {
       if (!tenantStorageSet(K[kind].key, '[]')) throw new Error('تعذر تصفير التخزين المحلي لمجموعة ' + kind + '.');
     }
     medicines = []; sales = []; receipts = []; supplierPayments = []; cashTransactions = []; purchaseOrders = [];
+    if (window.saveCashCloses) window.saveCashCloses([]);
     rerender();
     status.textContent = 'تم التصفير والتحقق من خلو المجموعات التشغيلية السحابية. بيانات الصيدلية وإعداداتها والمستخدمون والصلاحيات وقاعدة الأدوية المشتركة محفوظة.';
     showToast('اكتمل تصفير بيانات الصيدلية التجريبية بنجاح.');
@@ -3446,17 +3465,22 @@ function startSync() {
   $('gateForm').style.display = 'none';
   $('gateMsg').textContent = 'جاري مزامنة بيانات ' + activePharmacyName + '…';
   gateTimer = setTimeout(() => { $('gateMsg').textContent = 'المزامنة بطيئة، تأكد من الإنترنت وانتظر قليلاً…'; }, 8000);
-  kinds.forEach(kind => unsubs.push(onSnapshot(tenantCollection(kind), s => onSnap(kind, s),
+  kinds.forEach(kind => {
+    if (kind === 'cashCloses' && currentRole === 'employee') { ready[kind] = true; cloud[kind] = {}; return; }
+    unsubs.push(onSnapshot(tenantCollection(kind), s => onSnap(kind, s),
     e => {
-      if (kind === 'cashTransactions' && e.code === 'permission-denied') {
-        // لا نمنع دخول الصيدلية إذا كانت قواعد المشروع القديمة لا تسمح بعد بمجموعة الصندوق.
-        cashCloudUnavailable = true; ready[kind] = true; cloud[kind] = {};
-        $('connectionStatus').textContent = '● الصندوق محلي فقط — يلزم تحديث قواعد Firebase';
+      if ((kind === 'cashTransactions' || kind === 'cashCloses') && e.code === 'permission-denied') {
+        // لا نمنع دخول الصيدلية عند غياب صلاحية مجموعة الصندوق، لكن نوضح أن المزامنة غير مكتملة.
+        if (kind === 'cashTransactions') cashCloudUnavailable = true;
+        if (kind === 'cashCloses') cashCloseCloudUnavailable = true;
+        ready[kind] = true; cloud[kind] = {};
+        $('connectionStatus').textContent = '● بيانات الصندوق محلية فقط — يلزم تحديث قواعد Firebase';
         checkGate();
         return;
       }
       $('gateMsg').textContent = e.code === 'permission-denied' ? 'ليس لديك صلاحية لهذه الصيدلية. تحقق من Firestore Rules.' : 'خطأ: ' + e.code;
-    })));
+    }));
+  });
 }
 
 async function loadUserWorkspace(user) {
@@ -3791,9 +3815,44 @@ $('logoutBtn').onclick = () => { if (confirm('تسجيل الخروج؟')) signO
     }
 
     /* ---------- إغلاق الصندوق اليومي ---------- */
-    var KEY='ebla_cash_closes_v1';
-    function loadC(){ try{ return JSON.parse(localStorage.getItem(KEY)||'[]'); }catch(e){ return []; } }
-    function saveC(a){ try{ localStorage.setItem(KEY,JSON.stringify(a.slice(-30))); return true; }catch(e){ return false; } }
+    var LEGACY_KEY='ebla_cash_closes_v1';
+    var LEGACY_MIGRATION_KEY='ebla_cash_closes_legacy_migrated_v1';
+    function cashCloseStorageKey(){
+      var pharmacyId=window.EBLA_ACTIVE_PHARMACY_ID;
+      return pharmacyId ? 'ebla_'+pharmacyId+'_cashCloses_v1' : LEGACY_KEY;
+    }
+    function normalizeCashCloses(a){
+      return (Array.isArray(a)?a:[]).filter(function(x){return x&&typeof x==='object';}).map(function(x,i){
+        var id=x.id||('close_'+String(x.date||i).replace(/[^a-zA-Z0-9_-]/g,'_'));
+        return Object.assign({},x,{id:String(id)});
+      });
+    }
+    function loadC(){
+      try{
+        var key=cashCloseStorageKey(), raw=localStorage.getItem(key);
+        if(raw===null && window.EBLA_ACTIVE_PHARMACY_ID && localStorage.getItem(LEGACY_MIGRATION_KEY)!=='1'){
+          var legacy=JSON.parse(localStorage.getItem(LEGACY_KEY)||'[]');
+          if(Array.isArray(legacy)&&legacy.length){
+            var migrated=normalizeCashCloses(legacy);
+            localStorage.setItem(key,JSON.stringify(migrated));
+            localStorage.setItem(LEGACY_MIGRATION_KEY,'1');
+            raw=JSON.stringify(migrated);
+          }else{
+            localStorage.setItem(LEGACY_MIGRATION_KEY,'1');
+            raw='[]';
+          }
+        }
+        return normalizeCashCloses(raw===null?'[]':JSON.parse(raw));
+      }catch(e){ return []; }
+    }
+    function saveC(a){
+      try{ localStorage.setItem(cashCloseStorageKey(),JSON.stringify(normalizeCashCloses(a))); return true; }
+      catch(e){ showToast('تعذر حفظ نسخة محلية لإغلاقات الصندوق؛ ستتم محاولة مزامنتها مع السحابة.'); return true; }
+    }
+    // Exposed for the backup/restore layer; records are scoped to the active pharmacy.
+    window.EBLA_loadCashCloses=loadC;
+    window.EBLA_saveCashCloses=saveC;
+    window.saveCashCloses=saveC;
     var host=document.getElementById('cashSummary');
     if(host && typeof cashLedgerEntries==='function'){
       var card=document.createElement('div'); card.className='form-card'; card.id='eblaCashClose'; card.style.marginBottom='12px';
@@ -3827,7 +3886,7 @@ $('logoutBtn').onclick = () => { if (confirm('تسجيل الخروج؟')) signO
         var h=loadC().slice(-3).reverse();
         var hist=document.getElementById('ecHist'); hist.textContent='';
         if(h.length){
-          hist.appendChild(document.createTextNode('آخر الإغلاقات على هذا الجهاز:'));
+          hist.appendChild(document.createTextNode('آخر الإغلاقات لهذه الصيدلية على هذا الجهاز:'));
           h.forEach(function(c){
             var line=document.createElement('div');
             line.textContent=todayKey(c.date)+' | متوقع '+money(c.expected)+' | فعلي '+money(c.counted)+' | '+(Math.abs(c.diff)<0.005?'مطابق':(c.diff>0?'زيادة ':'عجز ')+money(Math.abs(c.diff)));
@@ -3842,7 +3901,7 @@ $('logoutBtn').onclick = () => { if (confirm('تسجيل الخروج؟')) signO
         if(d===null){ showToast('أدخل المبلغ الفعلي الموجود بالصندوق أولاً.'); return; }
         var list=loadC(); var counted=Number(document.getElementById('ecCounted').value);
         list.push({date:new Date().toISOString(),expected:st.expected,counted:counted,diff:d});
-        if(saveC(list)){ document.getElementById('ecCounted').value=''; showToast('تم حفظ إغلاق الصندوق.'); update(); }
+        if(window.saveCashCloses(list)){ document.getElementById('ecCounted').value=''; showToast('تم حفظ إغلاق الصندوق.'); update(); }
         else showToast('تعذر حفظ الإغلاق على هذا الجهاز.');
       };
       if(typeof renderCashBox==='function'){
@@ -3850,6 +3909,7 @@ $('logoutBtn').onclick = () => { if (confirm('تسجيل الخروج؟')) signO
         renderCashBox=function(){ var r=rc.apply(this,arguments); update(); return r; };
       }
       update();
+      window.EBLA_refreshCashClose=update;
     }
   }catch(e){ console.warn('ebla-group1b',e); }
 })();
