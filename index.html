@@ -289,6 +289,21 @@
     @keyframes toastIn { from { opacity:0; transform:translate(-50%,12px); } to { opacity:1; transform:translate(-50%,0); } }
 
     @media (prefers-reduced-motion:reduce) { *, *:before, *:after { animation:none!important; transition:none!important; } }
+
+    /* EBLA Command Center dashboard */
+    #page-home{max-width:1120px;margin:0 auto;padding:2px 0 28px}
+    .dash-welcome{display:flex;justify-content:space-between;align-items:center;gap:14px;padding:22px 22px;margin:0 0 20px;border-radius:20px;color:#fff;background:radial-gradient(circle at 8% 0%,#ffffff20,transparent 35%),linear-gradient(125deg,#123f3d,#087f75 65%,#0b625d);box-shadow:0 14px 32px #0b625d22;position:relative;overflow:hidden}
+    .dash-welcome:after{content:"EBLA";position:absolute;left:18px;bottom:-29px;font-size:92px;font-weight:900;letter-spacing:5px;color:#ffffff09;direction:ltr;pointer-events:none}
+    .dash-eyebrow{font-size:9px;letter-spacing:2px;color:#d9c18c;font-weight:800;direction:ltr;text-align:right}
+    .dash-welcome h2{font-size:23px;margin:7px 0 5px;color:#fff}.dash-welcome p{font-size:11px;color:#d5e8e4;margin:0}
+    .dash-live{display:flex;align-items:center;gap:7px;padding:7px 11px;border:1px solid #ffffff3b;background:#ffffff16;border-radius:30px;font-size:10px;white-space:nowrap;z-index:1}.dash-live i{width:7px;height:7px;background:#80e1ad;border-radius:50%;box-shadow:0 0 0 4px #80e1ad25}
+    .dash-section-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:18px 2px 11px}.dash-section-head>div{display:grid;gap:3px}.dash-section-head b{font-size:15px;color:#203b3a}.dash-section-head span{font-size:10px;color:#82918e}.dash-link{border:0;background:transparent;color:#087f75;font-weight:bold;font-size:11px;padding:7px}
+    .dash-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:11px}.dash-kpi{background:#fff;border:1px solid #e4ecea;border-radius:16px;padding:15px 14px;box-shadow:0 5px 18px #173b3b09;min-width:0}.dash-kpi-primary{background:linear-gradient(145deg,#0b8577,#075d58);border-color:#087f75;color:#fff}.dash-kpi-top{display:flex;justify-content:space-between;align-items:center;color:#72837f;font-size:11px}.dash-kpi-primary .dash-kpi-top{color:#d7eee8}.dash-kpi-top i{font-style:normal;width:25px;height:25px;display:grid;place-items:center;border-radius:8px;background:#087f7514;color:#087f75}.dash-kpi-primary .dash-kpi-top i{background:#ffffff20;color:#fff}.dash-kpi strong{display:block;font-size:clamp(15px,2vw,21px);line-height:1.5;margin:9px 0 0;color:#153e3b;overflow-wrap:anywhere}.dash-kpi-primary strong{color:#fff}.dash-kpi>small{font-size:9px;color:#82918e}.dash-kpi-primary>small{color:#c6e4dd}.dash-kpi-foot{border-top:1px solid #edf1ef;margin-top:10px;padding-top:8px;font-size:9px;color:#8a9995}.dash-kpi-primary .dash-kpi-foot{border-color:#ffffff30;color:#d4ebe5}
+    .dash-main-grid{display:grid;grid-template-columns:1.4fr 1fr;gap:12px;margin-top:13px}.dash-panel{background:#fff;border:1px solid #e4ecea;border-radius:17px;padding:16px;box-shadow:0 5px 18px #173b3b08;min-width:0}.dash-panel-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:14px}.dash-panel-head>div{display:grid;gap:4px}.dash-panel-head b{font-size:13px;color:#203b3a}.dash-panel-head span{font-size:10px;color:#879590}.dash-panel-icon{width:30px;height:30px;border-radius:10px;background:#edf6f3;color:#087f75;display:grid;place-items:center;font-size:16px}.dash-chart{height:142px;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:9px;align-items:end;border-bottom:1px solid #e7eeec;padding:4px 2px 0}.dash-bar-col{height:100%;display:flex;flex-direction:column;justify-content:end;align-items:center;gap:6px;min-width:0}.dash-bar-col>b{font-size:8px;color:#83918e;white-space:nowrap;max-width:100%;overflow:hidden}.dash-bar-track{height:95px;width:min(22px,70%);display:flex;align-items:end;background:#f1f6f4;border-radius:7px 7px 3px 3px;overflow:hidden}.dash-bar-track i{display:block;width:100%;min-height:4px;background:linear-gradient(180deg,#d9b76d,#0b8978);border-radius:7px 7px 3px 3px}.dash-bar-col small{font-size:9px;color:#879590}.dash-chart-legend{display:flex;align-items:center;gap:7px;margin-top:11px;font-size:9px;color:#899793}.dash-chart-legend i{width:7px;height:7px;border-radius:50%;background:#0b8978}.dash-stock-line>div:first-child{display:flex;justify-content:space-between;font-size:11px;color:#71817d}.dash-stock-line b{color:#203b3a}.dash-mini-track{height:7px;background:#eef3f1;border-radius:20px;margin:9px 0 15px;overflow:hidden}.dash-mini-track i{display:block;height:100%;width:0;background:linear-gradient(90deg,#d9b76d,#0b8978);border-radius:20px}.dash-stock-stats{display:grid;gap:11px}.dash-stock-stats>div{display:flex;align-items:center;gap:7px;font-size:10px;color:#71817d}.dash-stock-stats b{margin-right:auto;color:#203b3a;font-size:11px}.dash-dot{width:7px;height:7px;border-radius:50%}.dot-warning{background:#d6a642}.dot-danger{background:#c95c51}.dot-gold{background:#bd9a50}.dash-outline-btn{width:100%;margin-top:14px;border:1px solid #dceae6;background:#f7fbf9;color:#087f75;border-radius:9px;padding:9px;font-size:10px;font-weight:bold}
+    .dash-alert-panel{margin-top:13px}.dash-alert-count{background:#edf5f2;color:#087f75;border-radius:30px;padding:5px 10px;font-weight:bold}.dash-alerts{display:grid;gap:8px}.dash-alert{display:flex;align-items:center;gap:10px;padding:10px;border-radius:12px;background:#f8faf9;border:1px solid #edf1ef}.dash-alert-icon{width:30px;height:30px;flex:0 0 30px;border-radius:9px;display:grid;place-items:center;background:#fff0ee;color:#b42318;font-size:12px;font-weight:bold}.dash-alert.warning .dash-alert-icon{background:#fff7e7;color:#9b6b12}.dash-alert.info .dash-alert-icon{background:#edf5fa;color:#386b88}.dash-alert>div{min-width:0;display:grid;gap:3px;flex:1}.dash-alert b{font-size:10px;color:#334946}.dash-alert small{font-size:9px;color:#82918e;line-height:1.6}.dash-alert button{border:0;background:transparent;color:#087f75;font-size:9px;font-weight:bold;white-space:nowrap}.dash-empty{text-align:center;padding:17px 8px;color:#82918e;font-size:11px}.dash-quick-head{margin-top:20px}.dash-quick-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px}.dash-quick-grid button{display:flex;align-items:center;gap:9px;text-align:right;border:1px solid #e4ecea;background:#fff;border-radius:13px;padding:12px 10px;min-width:0}.dash-quick-grid button>i{font-style:normal;display:grid;place-items:center;width:30px;height:30px;flex:0 0 30px;border-radius:9px;background:#edf6f3;color:#087f75;font-size:17px}.dash-quick-grid button>span{display:grid;gap:3px;min-width:0}.dash-quick-grid button b{font-size:10px;color:#304744}.dash-quick-grid button small{font-size:8px;color:#8a9995}.dash-quick-grid button em{font-style:normal;margin-right:auto;color:#9aaba5}.dash-footer{text-align:center;color:#9aa8a3;font-size:9px;margin:18px 0 0}.dash-footer span{color:#087f75;font-weight:900;letter-spacing:1px}
+    @media(max-width:760px){#page-home{padding:0}.dash-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.dash-main-grid{grid-template-columns:1fr}.dash-quick-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.dash-welcome{padding:18px;border-radius:16px}.dash-welcome h2{font-size:20px}}
+    @media(max-width:380px){.dash-kpi{padding:12px 10px}.dash-kpi strong{font-size:14px}.dash-panel{padding:13px}.dash-alert{gap:7px}.dash-alert button{font-size:8px}}
+
   </style>
 <!-- ===== طبقة تصميم إيبلا: إضافة فقط، ولا تغيّر المنطق ===== -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -453,23 +468,25 @@ input,select,textarea{border-radius:14px;border:1px solid #E3DCC9;background:#FF
 
   <main>
     <section class="page active" id="page-home">
-      <div class="section-heading"><h2>لوحة التحكم</h2><span class="muted">ملخص المخزون</span></div>
-      <div class="stats">
-        <div class="card"><div class="stat-icon">💊</div><div class="stat-label">عدد أصناف الأدوية</div><div class="stat-value" id="statCount">0</div></div>
-        <div class="card"><div class="stat-icon">📦</div><div class="stat-label">إجمالي الوحدات</div><div class="stat-value" id="statUnits">0</div></div>
-        <div class="card"><div class="stat-icon">💰</div><div class="stat-label">قيمة المخزون بسعر الشراء</div><div class="stat-value" id="statValue">0 ل.س جديدة</div></div>
-        <div class="card"><div class="stat-icon">⚠️</div><div class="stat-label">أدوية منخفضة الكمية</div><div class="stat-value" id="statLow">0</div></div>
-        <div class="card"><div class="stat-icon">🛒</div><div class="stat-label">مبيعات اليوم</div><div class="stat-value" id="statSales">0 ل.س جديدة</div></div>
-        <div class="card"><div class="stat-icon">📈</div><div class="stat-label">ربح اليوم</div><div class="stat-value" id="statProfit">0 ل.س جديدة</div></div>
+      <div class="dash-welcome">
+        <div><div class="dash-eyebrow">EBLA PHARMACY INTELLIGENCE</div><h2>مركز قيادة الصيدلية</h2><p id="dashDate">نظرة شاملة على أداء صيدليتك اليوم</p></div>
+        <div class="dash-live"><i></i> مباشر</div>
       </div>
-      <div class="notice" id="expiryNotice">سيظهر هنا تنبيه الأدوية القريبة من انتهاء الصلاحية.</div>
-      <h2 style="font-size:16px;margin:20px 0 10px">الوصول السريع</h2>
-      <div class="quick-grid">
-        <button class="quick" onclick="showPage('sell')"><span>🛒</span>بيع دواء</button>
-        <button class="quick" onclick="openAddForm()"><span>➕</span>إضافة دواء</button>
-        <button class="quick" onclick="showPage('inventory')"><span>📋</span>عرض المخزون</button>
+      <div class="dash-section-head"><div><b>الأداء اليومي</b><span>المبيعات والربحية المسجلة</span></div><button class="dash-link" onclick="showPage('intelligence')">تحليل أعمق ←</button></div>
+      <div class="dash-kpis">
+        <article class="dash-kpi dash-kpi-primary"><div class="dash-kpi-top"><span>مبيعات اليوم</span><i>↗</i></div><strong id="statSales">0</strong><small>ل.س جديدة</small><div class="dash-kpi-foot" id="dashSalesCount">0 فاتورة اليوم</div></article>
+        <article class="dash-kpi"><div class="dash-kpi-top"><span>ربح اليوم</span><i>✦</i></div><strong id="statProfit">0</strong><small>ل.س جديدة</small><div class="dash-kpi-foot">بحسب تكاليف الفواتير المسجلة</div></article>
+        <article class="dash-kpi"><div class="dash-kpi-top"><span>قيمة المخزون</span><i>▦</i></div><strong id="statValue">0</strong><small>ل.س جديدة · بسعر التكلفة</small><div class="dash-kpi-foot"><span id="statCount">0</span> صنف دوائي</div></article>
+        <article class="dash-kpi"><div class="dash-kpi-top"><span>ديون الزبائن</span><i>◷</i></div><strong id="dashReceivables">0</strong><small>ل.س جديدة</small><div class="dash-kpi-foot">الأرصدة المفتوحة حالياً</div></article>
       </div>
-      <div class="notice">☁️ البيانات تتزامن تلقائياً مع السحابة (Firebase) ويمكن فتحها من أي جهاز بنفس الحساب.</div>
+      <div class="dash-main-grid">
+        <section class="dash-panel dash-trend-panel"><div class="dash-panel-head"><div><b>حركة المبيعات</b><span>آخر 7 أيام</span></div><span class="dash-panel-icon">▥</span></div><div id="dashSalesChart" class="dash-chart" aria-label="رسم مبيعات آخر سبعة أيام"></div><div class="dash-chart-legend"><i></i> إجمالي المبيعات اليومية</div></section>
+        <section class="dash-panel"><div class="dash-panel-head"><div><b>حالة المخزون</b><span>مؤشرات تحتاج متابعة</span></div><span class="dash-panel-icon">▦</span></div><div class="dash-stock-line"><div><span>إجمالي الوحدات</span><b id="statUnits">0</b></div><div class="dash-mini-track"><i id="dashStockFill"></i></div></div><div class="dash-stock-stats"><div><span class="dash-dot dot-warning"></span><span>أصناف منخفضة</span><b id="statLow">0</b></div><div><span class="dash-dot dot-danger"></span><span>دفعات منتهية</span><b id="dashExpired">0</b></div><div><span class="dash-dot dot-gold"></span><span>دفعات قاربت صلاحيتها</span><b id="dashNear">0</b></div></div><button class="dash-outline-btn" onclick="showPage('inventory')">فتح المستودع</button></section>
+      </div>
+      <section class="dash-panel dash-alert-panel"><div class="dash-panel-head"><div><b>مركز التنبيهات</b><span>الأمور التي تستحق انتباهك الآن</span></div><span class="dash-alert-count" id="dashAlertCount">0</span></div><div id="dashAlerts" class="dash-alerts"><div class="dash-empty">لا توجد تنبيهات حالياً.</div></div></section>
+      <div class="dash-section-head dash-quick-head"><div><b>اختصارات العمل</b><span>الوصول إلى المهام الأساسية</span></div></div>
+      <div class="dash-quick-grid"><button onclick="showPage('sell')"><i>＋</i><span><b>عملية بيع</b><small>إنشاء فاتورة جديدة</small></span><em>←</em></button><button onclick="openAddForm()"><i>✚</i><span><b>إضافة دواء</b><small>تسجيل صنف للمخزون</small></span><em>←</em></button><button onclick="showPage('accounting')"><i>▤</i><span><b>المركز المالي</b><small>الصندوق والحسابات</small></span><em>←</em></button><button onclick="showPage('reports')"><i>▥</i><span><b>التقارير</b><small>قراءة أداء الصيدلية</small></span><em>←</em></button></div>
+      <div class="dash-footer"><span>EBLA</span> · بياناتك التشغيلية والمالية في مكان واحد</div>
     </section>
 
     <section class="page" id="page-inventory">
@@ -1327,18 +1344,32 @@ input,select,textarea{border-radius:14px;border:1px solid #E3DCC9;background:#FF
     function renderDashboard() {
       const units = medicines.reduce((sum, m) => sum + Number(m.quantity || 0), 0);
       const stockValue = medicines.reduce((sum, m) => sum + Number(m.quantity || 0) * Number(m.purchasePrice || 0), 0);
-      const low = medicines.filter(m => Number(m.quantity) <= Number(m.minQuantity)).length;
-      const near = medicines.filter(m => normalizeMedicineLots(m).lots.some(l => l.expiryDate && isNearExpiry(l.expiryDate))).length;
-      document.getElementById('statCount').textContent = number(medicines.length);
-      document.getElementById('statUnits').textContent = number(units);
-      document.getElementById('statValue').textContent = money(stockValue);
-      document.getElementById('statLow').textContent = number(low);
+      const lowItems = medicines.filter(m => Number(m.quantity) <= Number(m.minQuantity ?? 5));
+      const today = new Date(); today.setHours(0,0,0,0);
+      const allLots = medicines.flatMap(m => normalizeMedicineLots(m).lots.map(l => ({...l, medicineName:m.name})));
+      const expiredLots = allLots.filter(l => l.expiryDate && new Date(l.expiryDate + 'T00:00:00') < today && Number(l.qty)>0);
+      const nearLots = allLots.filter(l => { if (!l.expiryDate || Number(l.qty)<=0) return false; const d=Math.ceil((new Date(l.expiryDate+'T00:00:00')-today)/86400000); return d>=0 && d<=90; });
       const ts = todaySales();
-      document.getElementById('statSales').textContent = money(ts.reduce((t, x) => t + Number(x.total || 0), 0));
-      document.getElementById('statProfit').textContent = money(ts.reduce((t, x) => t + Number(x.profit || 0), 0));
-      document.getElementById('expiryNotice').textContent = near
-        ? 'تنبيه: يوجد ' + number(near) + ' دواء منتهي الصلاحية أو ستنتهي صلاحيته خلال 90 يوماً. راجع قسم المخزون.'
-        : 'لا توجد حالياً أدوية مسجلة ضمن تنبيه الصلاحية خلال 90 يوماً.';
+      const salesTotal = ts.reduce((t, x) => t + Number(x.total || 0), 0);
+      const profitComplete = ts.every(x => Number.isFinite(Number(x.profit)) && x.profit !== null && x.profit !== '');
+      const profitTotal = ts.reduce((t, x) => t + (Number(x.profit) || 0), 0);
+      const receivables = sales.reduce((t,x) => t + Math.max(0,Number(x.remaining)||0),0);
+      const set = (id,value) => { const el=document.getElementById(id); if(el) el.textContent=value; };
+      set('statCount',number(medicines.length)); set('statUnits',number(units)); set('statValue',money(stockValue)); set('statLow',number(lowItems.length));
+      set('statSales',money(salesTotal)); set('statProfit',profitComplete ? money(profitTotal) : 'غير مكتمل');
+      set('dashReceivables',money(receivables)); set('dashSalesCount',number(ts.length)+' فاتورة اليوم');
+      set('dashExpired',number(expiredLots.length)); set('dashNear',number(nearLots.length));
+      const dateEl=document.getElementById('dashDate'); if(dateEl) dateEl.textContent=new Intl.DateTimeFormat('ar-SY',{weekday:'long',day:'numeric',month:'long',year:'numeric'}).format(new Date());
+      const chart=document.getElementById('dashSalesChart');
+      if(chart){ const days=[]; for(let i=6;i>=0;i--){const d=new Date();d.setHours(0,0,0,0);d.setDate(d.getDate()-i);const key=todayKey(d);const total=sales.filter(x=>todayKey(x.date)===key).reduce((n,x)=>n+(Number(x.total)||0),0);days.push({d,total,label:new Intl.DateTimeFormat('ar-SY',{weekday:'short'}).format(d)});} const max=Math.max(1,...days.map(x=>x.total)); chart.innerHTML=days.map(x=>`<div class="dash-bar-col"><b>${x.total?number(x.total):'—'}</b><div class="dash-bar-track"><i style="height:${Math.max(4,x.total/max*100)}%" title="${money(x.total)}"></i></div><small>${x.label}</small></div>`).join(''); }
+      const fill=document.getElementById('dashStockFill'); if(fill) fill.style.width=(medicines.length?Math.max(4,Math.min(100,(medicines.filter(m=>Number(m.quantity)>Number(m.minQuantity??5)).length/medicines.length)*100)):0)+'%';
+      const alerts=[];
+      if(expiredLots.length) alerts.push({kind:'danger',icon:'⛔',title:'دفعات منتهية الصلاحية',desc:`${number(expiredLots.length)} دفعة تحتاج مراجعة فورية قبل صرف أي كمية منها.`,action:'المخزون'});
+      if(nearLots.length) alerts.push({kind:'warning',icon:'◷',title:'دفعات تقترب من انتهاء الصلاحية',desc:`${number(nearLots.length)} دفعة تنتهي خلال 90 يوماً.`,action:'المخزون'});
+      if(lowItems.length) alerts.push({kind:'warning',icon:'▦',title:'أصناف وصلت حد النقص',desc:`${number(lowItems.length)} صنف عند حد التنبيه أو دونه.`,action:'المخزون'});
+      if(receivables>0) alerts.push({kind:'info',icon:'د.م',title:'ذمم مالية على الزبائن',desc:`إجمالي الأرصدة المفتوحة ${money(receivables)}.`,action:'الديون'});
+      set('dashAlertCount',number(alerts.length)); const alertBox=document.getElementById('dashAlerts');
+      if(alertBox) alertBox.innerHTML=alerts.length?alerts.map(a=>`<div class="dash-alert ${a.kind}"><span class="dash-alert-icon">${a.icon}</span><div><b>${a.title}</b><small>${a.desc}</small></div><button onclick="showPage('${a.action==='الديون'?'debts':'inventory'}')">مراجعة ←</button></div>`).join(''):'<div class="dash-empty">ممتاز! لا توجد تنبيهات تشغيلية مسجلة حالياً.</div>';
     }
 
     function todayKey(d) {
