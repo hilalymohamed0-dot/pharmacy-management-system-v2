@@ -649,9 +649,9 @@ input,select,textarea{border-radius:14px;border:1px solid #E3DCC9;background:#FF
         <div class="field"><label for="purchaseLeadDays">مهلة التوريد (أيام)</label><input id="purchaseLeadDays" type="number" min="0" max="180" step="1" value="3" oninput="renderPurchasing()"></div>
         <div class="field"><label for="purchaseCoverDays">مخزون الأمان بعد الوصول (أيام)</label><input id="purchaseCoverDays" type="number" min="0" max="180" step="1" value="7" oninput="renderPurchasing()"></div>
         <div class="field"><label for="purchaseExpiryDays">اعتبار الدفعة قريبة الانتهاء خلال (أيام)</label><input id="purchaseExpiryDays" type="number" min="1" max="365" step="1" value="90" oninput="renderPurchasing()"></div>
-      </div><div class="notice" style="margin-top:10px">هذه الصفحة تخطيطية فقط: لا تنشئ طلب شراء، ولا تسجل استلاماً، ولا تغيّر أي كمية في المخزون. القرار والتنفيذ للصيدلي حصراً.</div></div>
+      </div><div class="notice" style="margin-top:10px">يقدم إيبلا اقتراحات مبنية على الاستهلاك والمخزون. إنشاء الطلب لا يغيّر المخزون أو الحسابات؛ تُسجل الكميات عند الاستلام عبر فاتورة مشتريات.</div></div>
       <div id="purchaseKpis" class="stats-grid" style="margin-bottom:14px"></div>
-      <div class="card" style="margin-bottom:14px"><div class="section-heading"><div><h3 style="font-size:16px">ملخص الاقتراحات</h3><div class="muted">تُجمع الأصناف حسب المورد المسجل</div></div><button class="btn small" onclick="printPurchasePlan()">طباعة الخطة</button></div><div id="purchaseGroups"></div></div>
+      <div class="card" style="margin-bottom:14px"><div class="section-heading"><div><h3 style="font-size:16px">ملخص الاقتراحات</h3><div class="muted">تُجمع الأصناف حسب المورد المسجل وتُخصم الطلبيات المفتوحة</div></div><button class="btn small" onclick="printPurchasePlan()">طباعة الخطة</button></div><div id="purchaseGroups"></div></div><div class="card" style="margin-bottom:14px"><div class="section-heading"><div><h3 style="font-size:16px">طلبات الشراء والمتابعة</h3><div class="muted">الطلبات المحفوظة والاستلام الكامل أو الجزئي</div></div><span class="tag" id="purchaseOrderCount">0 طلب</span></div><div id="purchaseOrdersList"></div></div>
       <div class="card"><h3 style="font-size:16px;margin-bottom:8px">كيف حُسبت الكمية؟</h3><p class="muted">متوسط الاستهلاك اليومي = كمية المبيعات خلال آخر 30 يوماً ÷ 30. الكمية المقترحة = الطلب المتوقع خلال مهلة التوريد + مدة مخزون الأمان − المخزون القابل للاستخدام. تُعرض الدفعات القريبة من الانتهاء للتحذير من التكديس.</p><div id="purchaseDataWarnings" class="muted"></div></div>
     </section>
 
@@ -719,6 +719,15 @@ input,select,textarea{border-radius:14px;border:1px solid #E3DCC9;background:#FF
     <button data-page="backup" onclick="showPage('backup')"><span>🗂️</span>النسخ</button>
     <button id="platformAdminNav" data-page="platform-admin" style="display:none" onclick="showPage('platform-admin')"><span>🛡️</span>إدارة إيبلا</button>
   </nav>
+
+  <div class="modal" id="purchaseOrderReceiveModal">
+    <div class="modal-box">
+      <div class="modal-head"><h2>📦 استلام من طلب شراء</h2><button class="icon-btn" type="button" onclick="closePurchaseOrderReceive()">✕</button></div>
+      <div id="purchaseOrderReceiveInfo" class="notice"></div>
+      <div id="purchaseOrderReceiveRows"></div>
+      <div class="form-actions"><button type="button" class="btn light" onclick="closePurchaseOrderReceive()">إلغاء</button><button type="button" class="btn" onclick="preparePurchaseOrderInvoice()">متابعة إلى فاتورة الاستلام</button></div>
+    </div>
+  </div>
 
   <div class="modal" id="purchaseInvoiceModal">
     <div class="modal-box">
@@ -874,6 +883,9 @@ input,select,textarea{border-radius:14px;border:1px solid #E3DCC9;background:#FF
     let supplierPayments = loadSupplierPayments();
     let CASH_TRANSACTIONS_KEY = 'pharmacy_cash_transactions_v1';
     let cashTransactions = loadCashTransactions();
+    let PURCHASE_ORDERS_KEY = 'pharmacy_purchase_orders_v1';
+    let purchaseOrders = loadPurchaseOrders();
+    let pendingPurchaseOrderReceipt = null;
     let sales = loadSales();
     let receipts = loadReceipts();
     // Old single-pharmacy local data is intentionally left untouched; EBLA starts a clean tenant workspace.
@@ -1014,6 +1026,17 @@ input,select,textarea{border-radius:14px;border:1px solid #E3DCC9;background:#FF
         const parsed = saved ? JSON.parse(saved) : [];
         return Array.isArray(parsed) ? parsed : [];
       } catch (error) { return []; }
+    }
+
+    function loadPurchaseOrders() {
+      try { const saved = localStorage.getItem(PURCHASE_ORDERS_KEY); const parsed = saved ? JSON.parse(saved) : []; return Array.isArray(parsed) ? parsed : []; }
+      catch (error) { return []; }
+    }
+
+    function savePurchaseOrders() {
+      try { localStorage.setItem(PURCHASE_ORDERS_KEY, JSON.stringify(purchaseOrders)); }
+      catch (error) { showToast('تعذر حفظ نسخة محلية لطلبات الشراء؛ ستتم محاولة مزامنتها مع السحابة.'); }
+      return true;
     }
 
     function saveCashTransactions() {
@@ -1849,7 +1872,7 @@ input,select,textarea{border-radius:14px;border:1px solid #E3DCC9;background:#FF
       submitReceive();
     });
 
-    // ===== مخطط المشتريات الذكي: قراءة فقط ولا ينفذ شراءً أو تعديلاً للمخزون =====
+    // ===== المشتريات الذكية: طلبات محفوظة واستلام مرتبط بفواتير المشتريات =====
     function purchasingDateOnly(value) {
       if (!value) return null;
       const d = new Date(String(value).length === 10 ? value + 'T23:59:59' : value);
@@ -1870,6 +1893,11 @@ input,select,textarea{border-radius:14px;border:1px solid #E3DCC9;background:#FF
           if (id) sold.set(id, (sold.get(id) || 0) + Math.max(0, Number(it.qty) || 0));
         });
       });
+      const openByMed = new Map();
+      (Array.isArray(purchaseOrders) ? purchaseOrders : []).filter(o => o && o.status !== 'cancelled' && o.status !== 'received').forEach(order => (Array.isArray(order.items) ? order.items : []).forEach(item => {
+        const remaining = Math.max(0, (Number(item.orderedQty) || 0) - (Number(item.receivedQty) || 0));
+        const id = String(item.medId ?? ''); if (id && remaining) openByMed.set(id, (openByMed.get(id) || 0) + remaining);
+      }));
       const rows = (Array.isArray(medicines) ? medicines : []).map(raw => {
         const m = normalizeMedicineLots(raw);
         const sold30 = sold.get(String(m.id)) || 0;
@@ -1899,9 +1927,10 @@ input,select,textarea{border-radius:14px;border:1px solid #E3DCC9;background:#FF
         const onHand = Math.max(0, Number(m.quantity)||0);
         const usable = Math.max(0, onHand - expiredQty - likelyUnsoldNearExpiry);
         const target = daily * (lead + cover);
-        const suggested = Math.max(0, Math.ceil(target - usable));
+        const openQty = openByMed.get(String(m.id)) || 0;
+        const suggested = Math.max(0, Math.ceil(target - usable - openQty));
         const unitCost = Number(m.purchasePrice);
-        return {id:m.id,name:m.name||'دواء دون اسم',supplier:String(m.supplier||'غير محدد'),onHand,sold30,daily,lead,cover,target,usable,expiredQty,nearQty,nearValue,likelyUnsoldNearExpiry,suggested,unitCost,costKnown:Number.isFinite(unitCost)&&unitCost>=0,estimatedCost:suggested*(Number.isFinite(unitCost)&&unitCost>=0?unitCost:0)};
+        return {id:m.id,name:m.name||'دواء دون اسم',supplier:String(m.supplier||'غير محدد'),onHand,sold30,daily,lead,cover,target,usable,openQty,expiredQty,nearQty,nearValue,likelyUnsoldNearExpiry,suggested,unitCost,costKnown:Number.isFinite(unitCost)&&unitCost>=0,estimatedCost:suggested*(Number.isFinite(unitCost)&&unitCost>=0?unitCost:0)};
       });
       return {rows,lead,cover,expiryWindow};
     }
@@ -1920,15 +1949,86 @@ input,select,textarea{border-radius:14px;border:1px solid #E3DCC9;background:#FF
       const groups = new Map();
       suggested.forEach(x=>{ if(!groups.has(x.supplier)) groups.set(x.supplier,[]); groups.get(x.supplier).push(x); });
       if (!groups.size) host.innerHTML = '<div class="empty">لا توجد كميات شراء مقترحة وفق البيانات الحالية. راجع فترة المبيعات وإعدادات التغطية.</div>';
-      else host.innerHTML = [...groups.entries()].sort((a,b)=>a[0].localeCompare(b[0],'ar')).map(([supplier,items])=>`<section style="margin:12px 0;padding:12px;border:1px solid var(--border,#ddd);border-radius:12px"><div class="section-heading"><b>🏭 ${safeText(supplier)}</b><b>${number(items.reduce((n,x)=>n+x.estimatedCost,0))} ل.س</b></div><div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;min-width:560px"><thead><tr><th>الدواء</th><th>مبيعات 30 يوم</th><th>المتاح</th><th>الكمية المقترحة</th><th>سعر الشراء</th><th>التكلفة</th></tr></thead><tbody>${items.map(x=>`<tr><td>${safeText(x.name)}${x.nearQty||x.expiredQty?`<div class="muted" style="color:#b7791f">تنبيه صلاحية: ${number(x.nearQty)} قريب · ${number(x.expiredQty)} منتهٍ</div>`:''}</td><td>${number(x.sold30)}</td><td>${number(x.onHand)}</td><td><b>${number(x.suggested)}</b></td><td>${x.costKnown?number(x.unitCost):'غير مسجل'}</td><td>${x.costKnown?number(x.estimatedCost):'غير متاح'}</td></tr>`).join('')}</tbody></table></div></section>`).join('');
+      else host.innerHTML = [...groups.entries()].sort((a,b)=>a[0].localeCompare(b[0],'ar')).map(([supplier,items])=>`<section style="margin:12px 0;padding:12px;border:1px solid var(--border,#ddd);border-radius:12px"><div class="section-heading"><b>🏭 ${safeText(supplier)}</b><b>${number(items.reduce((n,x)=>n+x.estimatedCost,0))} ل.س</b></div><div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;min-width:610px"><thead><tr><th>الدواء</th><th>مبيعات 30 يوم</th><th>المتاح</th><th>في طلبات مفتوحة</th><th>الكمية المقترحة</th><th>سعر الشراء</th><th>التكلفة</th></tr></thead><tbody>${items.map(x=>`<tr><td>${safeText(x.name)}${x.nearQty||x.expiredQty?`<div class="muted" style="color:#b7791f">تنبيه صلاحية: ${number(x.nearQty)} قريب · ${number(x.expiredQty)} منتهٍ</div>`:''}</td><td>${number(x.sold30)}</td><td>${number(x.onHand)}</td><td>${number(x.openQty)}</td><td><b>${number(x.suggested)}</b></td><td>${x.costKnown?number(x.unitCost):'غير مسجل'}</td><td>${x.costKnown?number(x.estimatedCost):'غير متاح'}</td></tr>`).join('')}</tbody></table></div><div style="display:flex;justify-content:flex-end;margin-top:10px"><button class="btn small" data-supplier="${safeText(supplier)}" onclick="createPurchaseOrder(this.dataset.supplier)">＋ إنشاء طلب شراء لهذا المورد</button></div></section>`).join('');
       const warnings = [];
       if (missingCost) warnings.push(`${missingCost} صنفاً مقترحاً لا يملك سعر شراء صالحاً؛ لذلك لم تُحتسب تكلفته.`);
       const noSales = plan.rows.filter(x=>x.sold30===0).length;
       if (noSales) warnings.push(`${noSales} صنفاً لم تسجل له مبيعات خلال آخر 30 يوماً؛ لن يقترح النظام شراءه اعتماداً على الطلب الصفري وحده.`);
       if (plan.rows.some(x=>x.expiredQty>0)) warnings.push('توجد كميات منتهية الصلاحية؛ يجب عزلها ومراجعتها يدوياً، ولا تُعامل كمخزون قابل للاستخدام.');
-      warnings.push('لا يتوفر في النسخة الحالية سجل مستقل للطلبيات المفتوحة غير المستلمة؛ أدخلها في الاعتبار يدوياً قبل اعتماد أي خطة لتجنب التكرار.');
+      if (purchaseOrders.some(o=>o.status!=='cancelled' && o.status!=='received')) warnings.push('تم خصم الكميات المتبقية في طلبات الشراء المفتوحة من الاقتراحات لتجنب تكرار الطلب.');
       document.getElementById('purchaseDataWarnings').innerHTML = warnings.map(x=>`<p style="margin:7px 0">• ${safeText(x)}</p>`).join('');
+      renderPurchaseOrders();
     }
+    function makePurchaseOrderId() { return crypto.randomUUID ? crypto.randomUUID() : 'po_' + Date.now() + '_' + Math.random().toString(36).slice(2,8); }
+    function createPurchaseOrder(supplier) {
+      if (!['owner','manager'].includes(currentRole)) return showToast('إنشاء طلب شراء متاح للمالك والمدير فقط.');
+      const plan = getPurchasingPlan();
+      const items = plan.rows.filter(x => x.supplier === supplier && x.suggested > 0).map(x => ({medId:x.id,name:x.name,orderedQty:x.suggested,receivedQty:0,unitCost:x.costKnown?x.unitCost:0}));
+      if (!items.length) return showToast('لا توجد كميات جديدة مطلوبة لهذا المورد بعد خصم الطلبيات المفتوحة.');
+      const order = {id:makePurchaseOrderId(),supplier:String(supplier||'غير محدد'),status:'open',items,createdAt:new Date().toISOString(),createdBy:auth?.currentUser?.uid||'',note:''};
+      purchaseOrders.unshift(order);
+      savePurchaseOrders();
+      renderPurchasing();
+      showToast('تم إنشاء طلب شراء محفوظ. لم يتغير المخزون أو الحسابات.');
+    }
+    function orderRemaining(order) { return (order.items||[]).reduce((n,x)=>n+Math.max(0,(Number(x.orderedQty)||0)-(Number(x.receivedQty)||0)),0); }
+    function renderPurchaseOrders() {
+      const host=document.getElementById('purchaseOrdersList'); if(!host) return;
+      const active=purchaseOrders.filter(o=>o.status!=='cancelled');
+      const count=document.getElementById('purchaseOrderCount'); if(count) count.textContent=active.length+' طلب';
+      if(!purchaseOrders.length){host.innerHTML='<div class="empty">لا توجد طلبات شراء محفوظة بعد. أنشئ طلباً من اقتراحات الموردين أعلاه.</div>';return;}
+      host.innerHTML=purchaseOrders.slice().sort((a,b)=>String(b.createdAt||'').localeCompare(String(a.createdAt||''))).map(o=>{
+        const remaining=orderRemaining(o), total=(o.items||[]).reduce((n,x)=>n+(Number(x.orderedQty)||0),0), received=total-remaining;
+        const status=o.status==='cancelled'?'ملغي':remaining===0?'مستلم بالكامل':received>0?'استلام جزئي':'بانتظار التوريد';
+        const tag=o.status==='cancelled'?'expired':remaining===0?'paid':received>0?'warning':'';
+        return `<article class="form-card" style="margin:10px 0;padding:13px"><div class="section-heading"><div><b>${safeText(o.supplier||'مورد غير محدد')}</b><div class="muted">طلب #${safeText(String(o.id).slice(-8))} · ${o.createdAt?new Date(o.createdAt).toLocaleDateString('ar'):''}</div></div><span class="tag ${tag}">${status}</span></div><div class="muted" style="margin:8px 0">${(o.items||[]).map(x=>`${safeText(x.name)}: ${number(x.receivedQty||0)} / ${number(x.orderedQty||0)}`).join(' · ')}</div><div class="rep-row"><span>المطلوب ${number(total)} · المستلم ${number(received)} · المتبقي ${number(remaining)}</span>${o.status!=='cancelled'&&remaining>0?`<button class="btn small" onclick="openPurchaseOrderReceive('${safeText(o.id)}')">تسجيل استلام</button>`:''}</div>${o.status!=='cancelled'&&remaining>0?`<button class="btn light small" style="margin-top:8px" onclick="cancelPurchaseOrder('${safeText(o.id)}')">إلغاء الكمية المتبقية</button>`:''}</article>`;
+      }).join('');
+    }
+    function cancelPurchaseOrder(id) {
+      if(!['owner','manager'].includes(currentRole)) return showToast('إلغاء طلب الشراء متاح للمالك والمدير فقط.');
+      const order=purchaseOrders.find(o=>String(o.id)===String(id)); if(!order||order.status==='cancelled'||orderRemaining(order)<=0) return;
+      if(!confirm('سيتم إلغاء الكميات التي لم تُستلم فقط. الكميات المستلمة ستبقى في المخزون والفواتير. متابعة؟')) return;
+      order.status='cancelled'; order.cancelledAt=new Date().toISOString(); savePurchaseOrders(); renderPurchasing(); showToast('تم إلغاء المتبقي من الطلب.');
+    }
+    let activeReceiveOrderId=null;
+    function openPurchaseOrderReceive(id) {
+      if(!['owner','manager'].includes(currentRole)) return showToast('استلام طلبات الشراء متاح للمالك والمدير فقط.');
+      const order=purchaseOrders.find(o=>String(o.id)===String(id)); if(!order||order.status==='cancelled') return;
+      activeReceiveOrderId=String(id);
+      document.getElementById('purchaseOrderReceiveInfo').textContent='المورد: '+order.supplier+' · أدخل الكميات التي وصلت فعلياً فقط. ستُنشأ فاتورة مشتريات عند المتابعة.';
+      document.getElementById('purchaseOrderReceiveRows').innerHTML=(order.items||[]).map((x,i)=>{
+        const remaining=Math.max(0,(Number(x.orderedQty)||0)-(Number(x.receivedQty)||0)); if(!remaining) return '';
+        return `<div class="form-card" style="margin:8px 0;padding:10px"><b>${safeText(x.name)}</b><div class="muted">المتبقي من الطلب: ${number(remaining)}</div><div class="form-grid" style="margin-top:8px"><div class="field"><label>الكمية المستلمة الآن</label><input type="number" min="0" max="${remaining}" step="1" value="0" data-po-qty="${i}"></div><div class="field"><label>تكلفة الوحدة</label><input type="number" min="0" step="any" value="${Number(x.unitCost)||0}" data-po-cost="${i}"></div><div class="field full"><label>تاريخ انتهاء الدفعة</label><input type="date" data-po-expiry="${i}"></div></div></div>`;
+      }).join('')||'<div class="empty">لا توجد كميات متبقية للاستلام.</div>';
+      document.getElementById('purchaseOrderReceiveModal').classList.add('show');
+    }
+    function closePurchaseOrderReceive(){document.getElementById('purchaseOrderReceiveModal').classList.remove('show');activeReceiveOrderId=null;}
+    function preparePurchaseOrderInvoice(){
+      const order=purchaseOrders.find(o=>String(o.id)===String(activeReceiveOrderId)); if(!order) return showToast('تعذر العثور على طلب الشراء.');
+      const rows=[];
+      for(let i=0;i<(order.items||[]).length;i++){
+        const item=order.items[i];
+        const qty=Number(document.querySelector(`[data-po-qty="${i}"]`)?.value||0);
+        const costRaw=document.querySelector(`[data-po-cost="${i}"]`)?.value??'';
+        const expiry=document.querySelector(`[data-po-expiry="${i}"]`)?.value||'';
+        const remaining=Math.max(0,(Number(item.orderedQty)||0)-(Number(item.receivedQty)||0));
+        if(qty>0){
+          if(!Number.isInteger(qty)||qty>remaining||costRaw===''||!Number.isFinite(Number(costRaw))||Number(costRaw)<0) return showToast('تحقق من الكمية والتكلفة؛ لا يمكن استلام أكثر من المتبقي في الطلب.');
+          rows.push({medId:item.medId,qty:String(qty),cost:String(Number(costRaw)),expiry});
+        }
+      }
+      if(!rows.length) return showToast('أدخل كمية واحدة على الأقل للاستلام.');
+      pendingPurchaseOrderReceipt={orderId:order.id,lines:rows.map(x=>({medId:x.medId,qty:Number(x.qty)}))};
+      purchaseInvoiceRows=rows; renderPurchaseInvoiceRows(); updatePurchaseInvoiceTotal();
+      document.getElementById('purchaseInvoiceSupplier').value=order.supplier;
+      document.getElementById('purchaseInvoiceNumber').value='';
+      document.getElementById('purchaseInvoiceDate').value=new Date().toISOString().slice(0,10);
+      document.getElementById('purchaseInvoicePaid').value='0';
+      document.getElementById('purchaseInvoiceNote').value='استلام من طلب شراء '+String(order.id).slice(-8);
+      closePurchaseOrderReceive(); document.getElementById('purchaseInvoiceModal').classList.add('show');
+      showToast('راجع بيانات الفاتورة ثم احفظها لتسجيل الاستلام فعلياً.');
+    }
+
     function printPurchasePlan() {
       if (!['owner','manager'].includes(currentRole)) return showToast('طباعة خطة المشتريات متاحة للمالك والمدير فقط.');
       const plan=getPurchasingPlan(); const rows=plan.rows.filter(x=>x.suggested>0);
@@ -1949,7 +2049,7 @@ input,select,textarea{border-radius:14px;border:1px solid #E3DCC9;background:#FF
       updatePurchaseInvoiceTotal();
       document.getElementById('purchaseInvoiceModal').classList.add('show');
     }
-    function closePurchaseInvoice() { document.getElementById('purchaseInvoiceModal').classList.remove('show'); }
+    function closePurchaseInvoice() { document.getElementById('purchaseInvoiceModal').classList.remove('show'); pendingPurchaseOrderReceipt=null; }
     function addPurchaseInvoiceRow() {
       if (purchaseInvoiceRows.length >= 30) return showToast('الحد الأقصى 30 صنفاً في الفاتورة الواحدة.');
       purchaseInvoiceRows.push({medId:'',qty:'',cost:'',expiry:''}); renderPurchaseInvoiceRows(); updatePurchaseInvoiceTotal();
@@ -2007,6 +2107,11 @@ input,select,textarea{border-radius:14px;border:1px solid #E3DCC9;background:#FF
       if (!purchaseInvoiceRows.length || purchaseInvoiceRows.some(r=>!r.medId || !Number.isInteger(Number(r.qty)) || Number(r.qty)<=0 || r.cost==='' || !Number.isFinite(Number(r.cost)) || Number(r.cost)<0)) return showToast('تحقق من الدواء والكمية وتكلفة كل صنف.');
       if (!(total>0)) return showToast('إجمالي الفاتورة يجب أن يكون أكبر من صفر.');
       if (!Number.isFinite(paid) || paid<0 || paid>total+0.000001) return showToast('المبلغ المدفوع يجب أن يكون بين صفر وإجمالي الفاتورة.');
+      if (pendingPurchaseOrderReceipt) {
+        const po=purchaseOrders.find(o=>String(o.id)===String(pendingPurchaseOrderReceipt.orderId));
+        if(!po || po.status==='cancelled' || String(po.supplier)!==String(supplier)) return showToast('طلب الشراء غير متاح أو أن اسم المورد لا يطابق الطلب.');
+        for(const row of purchaseInvoiceRows){ const line=(po.items||[]).find(x=>String(x.medId)===String(row.medId)); const remaining=line?Math.max(0,(Number(line.orderedQty)||0)-(Number(line.receivedQty)||0)):0; if(!line || Number(row.qty)>remaining) return showToast('إحدى كميات الفاتورة تتجاوز المتبقي في طلب الشراء.'); }
+      }
       if (invoiceNo && receipts.some(r=>String(r.supplier||'').trim()===supplier && String(r.invoiceNo||'').trim()===invoiceNo)) return showToast('رقم الفاتورة مسجل مسبقاً لهذا المورد.');
       const invoiceId = crypto.randomUUID ? crypto.randomUUID() : 'purchase_invoice_'+Date.now()+'_'+Math.random().toString(36).slice(2,8);
       const date = new Date(invoiceDate+'T12:00:00').toISOString();
@@ -2028,6 +2133,14 @@ input,select,textarea{border-radius:14px;border:1px solid #E3DCC9;background:#FF
         if (paid>0) {
           const payment = {id:crypto.randomUUID?crypto.randomUUID():'payment_'+Date.now()+'_'+Math.random().toString(36).slice(2,8),supplier,amount:paid,note:(invoiceNo?'دفعة فاتورة '+invoiceNo:'دفعة مع فاتورة مشتريات')+(note?' · '+note:''),date,invoiceId,source:'purchase-invoice'};
           supplierPayments.push(payment); saveSupplierPayments(); postSupplierPaymentAccounting(payment);
+        }
+        if (pendingPurchaseOrderReceipt) {
+          const order=purchaseOrders.find(o=>String(o.id)===String(pendingPurchaseOrderReceipt.orderId));
+          if (order) {
+            createdReceipts.forEach(receipt=>{ const item=(order.items||[]).find(x=>String(x.medId)===String(receipt.medId)); if(item) item.receivedQty=Math.min(Number(item.orderedQty)||0,(Number(item.receivedQty)||0)+(Number(receipt.qty)||0)); });
+            order.status=orderRemaining(order)===0?'received':'partial'; order.updatedAt=new Date().toISOString(); savePurchaseOrders();
+          }
+          pendingPurchaseOrderReceipt=null; renderPurchasing();
         }
         closePurchaseInvoice(); renderSuppliers(); showToast('تم حفظ فاتورة المشتريات وتحديث المخزون وترحيل القيود.');
       } catch(error) {
@@ -2775,11 +2888,11 @@ input,select,textarea{border-radius:14px;border:1px solid #E3DCC9;background:#FF
     function exportBackup() {
       try {
         const payload = {
-          app: 'pharmacy-management-system', version: 5,
+          app: 'pharmacy-management-system', version: 6,
           exportedAt: new Date().toISOString(),
           pharmacyId: window.EBLA_ACTIVE_PHARMACY_ID || null,
           pharmacyName: window.EBLA_ACTIVE_PHARMACY_NAME || null,
-          medicines, sales, receipts, supplierPayments, cashTransactions
+          medicines, sales, receipts, supplierPayments, cashTransactions, purchaseOrders
         };
         const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
         const url = URL.createObjectURL(blob);
@@ -2818,7 +2931,8 @@ input,select,textarea{border-radius:14px;border:1px solid #E3DCC9;background:#FF
             ...(Array.isArray(data.sales) ? [['المبيعات', sales.length, data.sales.length]] : []),
             ...(Array.isArray(data.receipts) ? [['استلام البضاعة', receipts.length, data.receipts.length]] : []),
             ...(Array.isArray(data.supplierPayments) ? [['دفعات الموردين', supplierPayments.length, data.supplierPayments.length]] : []),
-            ...(Array.isArray(data.cashTransactions) ? [['حركات الصندوق', cashTransactions.length, data.cashTransactions.length]] : [])
+            ...(Array.isArray(data.cashTransactions) ? [['حركات الصندوق', cashTransactions.length, data.cashTransactions.length]] : []),
+            ['طلبات الشراء', purchaseOrders.length, Array.isArray(data.purchaseOrders) ? data.purchaseOrders.length : 0]
           ];
           const msg = '⚠️ ستُستبدل البيانات التالية بما في الملف، وما ليس في الملف سيُحذف نهائياً من هذا الجهاز ومن السحابة لكل الأجهزة:\n\n'
             + parts.map(x => '• ' + x[0] + ': الحالي ' + x[1] + ' ← في الملف ' + x[2]).join('\n')
@@ -2830,6 +2944,7 @@ input,select,textarea{border-radius:14px;border:1px solid #E3DCC9;background:#FF
           if (Array.isArray(data.receipts)) { receipts = data.receipts; saveReceipts(); }
           if (Array.isArray(data.supplierPayments)) { supplierPayments = data.supplierPayments; saveSupplierPayments(); }
           if (Array.isArray(data.cashTransactions)) { cashTransactions = data.cashTransactions; saveCashTransactions(); }
+          purchaseOrders = Array.isArray(data.purchaseOrders) ? data.purchaseOrders : []; savePurchaseOrders();
           if (saveMedicines()) showToast('تمت استعادة النسخة الاحتياطية.');
         } catch (error) {
           showToast('ملف النسخة الاحتياطية غير صالح.');
@@ -2925,7 +3040,8 @@ const K = {
   sales:            { key: SALES_KEY,             get: () => sales,            set: v => { sales = v; } },
   receipts:         { key: RECEIPTS_KEY,          get: () => receipts,         set: v => { receipts = v; } },
   supplierPayments: { key: SUPPLIER_PAYMENTS_KEY, get: () => supplierPayments, set: v => { supplierPayments = v; } },
-  cashTransactions: { key: CASH_TRANSACTIONS_KEY, get: () => cashTransactions, set: v => { cashTransactions = v; } }
+  cashTransactions: { key: CASH_TRANSACTIONS_KEY, get: () => cashTransactions, set: v => { cashTransactions = v; } },
+  purchaseOrders:   { key: PURCHASE_ORDERS_KEY, get: () => purchaseOrders, set: v => { purchaseOrders = v; } }
 };
 const kinds = Object.keys(K);
 const cloud = {}, ready = {};
@@ -2957,7 +3073,8 @@ function activateTenantStorage(pharmacyId) {
     sales: 'ebla_' + pharmacyId + '_sales_v2',
     receipts: 'ebla_' + pharmacyId + '_receipts_v2',
     supplierPayments: 'ebla_' + pharmacyId + '_supplierPayments_v2',
-    cashTransactions: 'ebla_' + pharmacyId + '_cashTransactions_v1'
+    cashTransactions: 'ebla_' + pharmacyId + '_cashTransactions_v1',
+    purchaseOrders: 'ebla_' + pharmacyId + '_purchaseOrders_v1'
   };
   const values = {};
   for (const kind of kinds) {
@@ -3214,9 +3331,9 @@ async function push(kind) {
 
 // الحفظ المحلي اختياري؛ مزامنة Firestore هي المرجع الأساسي لكل صيدلية.
 const wrap = (fn, kind) => { const orig = window[fn]; window[fn] = function () { const ok = orig.apply(this, arguments); if (ok) push(kind); return ok; }; };
-wrap('saveMedicines', 'medicines'); wrap('saveSales', 'sales'); wrap('saveReceipts', 'receipts'); wrap('saveSupplierPayments', 'supplierPayments'); wrap('saveCashTransactions', 'cashTransactions');
+wrap('saveMedicines', 'medicines'); wrap('saveSales', 'sales'); wrap('saveReceipts', 'receipts'); wrap('saveSupplierPayments', 'supplierPayments'); wrap('saveCashTransactions', 'cashTransactions'); wrap('savePurchaseOrders', 'purchaseOrders');
 
-function rerender() { try { renderDashboard(); renderInventory(); renderSell(); renderReports(); renderDebts(); renderAccounting(); renderEblaIntelligence(); } catch (e) {} }
+function rerender() { try { renderDashboard(); renderInventory(); renderSell(); renderReports(); renderDebts(); renderAccounting(); renderEblaIntelligence(); renderPurchasing(); } catch (e) {} }
 
 function onSnap(kind, snap) {
   const docs = snap.docs.map(d => { const x = d.data(); if (x.id == null) x.id = d.id; return x; });
@@ -3274,7 +3391,7 @@ window.resetTrialPharmacyData = async function () {
     status.textContent = 'تم إلغاء التصفير. لم تُحذف أي بيانات.';
     return;
   }
-  if (!confirm('تأكيد أخير: سيتم حذف بيانات هذه الصيدلية التجريبية فقط من المجموعات التشغيلية الخمس (الأدوية والمبيعات واستلامات المشتريات ودفعات الموردين وحركات الصندوق، بما فيها القيود المحاسبية المخزنة ضمن حركات الصندوق). ستبقى بيانات الصيدلية وإعداداتها والمستخدمون والصلاحيات وقاعدة الأدوية المشتركة. لا يمكن التراجع إلا باستعادة النسخة الاحتياطية. هل تريد الحذف الآن؟')) {
+  if (!confirm('تأكيد أخير: سيتم حذف بيانات هذه الصيدلية التجريبية فقط من المجموعات التشغيلية الست (الأدوية والمبيعات واستلامات المشتريات ودفعات الموردين وحركات الصندوق وطلبات الشراء، بما فيها القيود المحاسبية المخزنة ضمن حركات الصندوق). ستبقى بيانات الصيدلية وإعداداتها والمستخدمون والصلاحيات وقاعدة الأدوية المشتركة. لا يمكن التراجع إلا باستعادة النسخة الاحتياطية. هل تريد الحذف الآن؟')) {
     status.textContent = 'تم إلغاء التصفير. لم تُحذف أي بيانات.';
     return;
   }
@@ -3315,7 +3432,7 @@ window.resetTrialPharmacyData = async function () {
       ready[kind] = true;
       if (!tenantStorageSet(K[kind].key, '[]')) throw new Error('تعذر تصفير التخزين المحلي لمجموعة ' + kind + '.');
     }
-    medicines = []; sales = []; receipts = []; supplierPayments = []; cashTransactions = [];
+    medicines = []; sales = []; receipts = []; supplierPayments = []; cashTransactions = []; purchaseOrders = [];
     rerender();
     status.textContent = 'تم التصفير والتحقق من خلو المجموعات التشغيلية السحابية. بيانات الصيدلية وإعداداتها والمستخدمون والصلاحيات وقاعدة الأدوية المشتركة محفوظة.';
     showToast('اكتمل تصفير بيانات الصيدلية التجريبية بنجاح.');
