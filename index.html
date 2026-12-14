@@ -658,7 +658,7 @@ input,select,textarea{border-radius:14px;border:1px solid #E3DCC9;background:#FF
     <section class="page" id="page-suppliers">
       <div class="section-heading">
         <div><h2>حسابات الموردين</h2><div class="muted">فواتير المشتريات والمدفوع والمتبقي لكل مورد</div></div>
-        <div class="actions"><button class="btn" onclick="openPurchaseInvoice()">＋ فاتورة مشتريات</button><button class="btn secondary" onclick="openSupplierPayment()">تسجيل دفعة</button></div>
+        <div class="actions"><button class="btn" onclick="openPurchaseInvoice()">＋ فاتورة مشتريات</button><button class="btn secondary" onclick="openSupplierPayment()">تسجيل دفعة</button><button class="btn secondary" onclick="openPurchaseReturn()">↩ مرتجع مشتريات</button></div>
       </div>
       <div class="notice">سجّل فاتورة المورد من هنا مع الأصناف والكميات والتكلفة وطريقة السداد. تُضاف الكميات إلى دفعات المخزون وتُرحّل القيود تلقائياً. ويمكنك تسجيل دفعة مستقلة لاحقاً.</div>
       <div class="toolbar"><input id="supplierSearch" type="search" placeholder="ابحث عن مورد..." oninput="renderSuppliers()"></div>
@@ -667,6 +667,9 @@ input,select,textarea{border-radius:14px;border:1px solid #E3DCC9;background:#FF
       <div class="form-card" style="margin-top:14px">
         <h3 style="margin-top:0">آخر فواتير المشتريات</h3>
         <div id="supplierInvoiceHistory"></div>
+      </div>
+      <div class="form-card" style="margin-top:14px">
+        <h3 style="margin-top:0">سجل مرتجعات المشتريات</h3><div id="supplierReturnHistory"></div>
       </div>
       <div class="form-card" style="margin-top:14px">
         <h3 style="margin-top:0">سجل الدفعات</h3>
@@ -798,6 +801,23 @@ input,select,textarea{border-radius:14px;border:1px solid #E3DCC9;background:#FF
     </div>
   </div>
 
+  <div class="modal" id="purchaseReturnModal">
+    <div class="modal-box">
+      <div class="modal-head"><h2>↩ مرتجع مشتريات للمورد</h2><button class="icon-btn" type="button" onclick="closePurchaseReturn()">✕</button></div>
+      <form id="purchaseReturnForm">
+        <div class="form-grid">
+          <div class="field full"><label for="purchaseReturnReceipt">فاتورة / صنف الشراء *</label><select id="purchaseReturnReceipt" required onchange="updatePurchaseReturnHint()"><option value="">اختر صنفاً من فاتورة سابقة</option></select></div>
+          <div class="field"><label for="purchaseReturnQty">الكمية المرتجعة *</label><input id="purchaseReturnQty" type="number" min="1" step="1" required inputmode="numeric" oninput="updatePurchaseReturnHint()"></div>
+          <div class="field"><label>القيمة التقديرية</label><div class="notice" id="purchaseReturnValue">—</div></div>
+          <div class="field full"><label for="purchaseReturnSettlement">طريقة تسوية المرتجع *</label><select id="purchaseReturnSettlement" required><option value="supplier-credit">رصيد لدى المورد / خصم من مشتريات قادمة</option><option value="cash-refund">استرداد نقدي مستلم فعلياً</option></select></div>
+          <div class="field full"><label for="purchaseReturnReason">سبب الإرجاع *</label><input id="purchaseReturnReason" maxlength="160" required placeholder="تالف، خطأ في الطلب، قرب انتهاء الصلاحية..."></div>
+        </div>
+        <div class="notice" style="margin-top:10px">لن يُسجل الاسترداد النقدي إلا عند اختيار «استرداد نقدي مستلم فعلياً». أما رصيد المورد فيبقى لصالح الصيدلية لاستخدامه لاحقاً.</div>
+        <div class="form-actions"><button type="button" class="btn light" onclick="closePurchaseReturn()">إلغاء</button><button type="submit" class="btn">تأكيد المرتجع</button></div>
+      </form>
+    </div>
+  </div>
+
   <div class="modal" id="medicineModal">
     <div class="modal-box">
       <div class="modal-head">
@@ -919,6 +939,8 @@ input,select,textarea{border-radius:14px;border:1px solid #E3DCC9;background:#FF
     let pendingPurchaseOrderReceipt = null;
     let sales = loadSales();
     let receipts = loadReceipts();
+    let PURCHASE_RETURNS_KEY = 'pharmacy_purchase_returns_v1';
+    let purchaseReturns = loadPurchaseReturns();
     // Old single-pharmacy local data is intentionally left untouched; EBLA starts a clean tenant workspace.
     let reportTab = 'sales';
     let salesPeriod = 'today';
@@ -1039,6 +1061,17 @@ input,select,textarea{border-radius:14px;border:1px solid #E3DCC9;background:#FF
       } catch (error) {
         return [];
       }
+    }
+
+    function loadPurchaseReturns() {
+      try { const saved=localStorage.getItem(PURCHASE_RETURNS_KEY); const parsed=saved?JSON.parse(saved):[]; return Array.isArray(parsed)?parsed:[]; }
+      catch(error) { return []; }
+    }
+
+    function savePurchaseReturns() {
+      try { localStorage.setItem(PURCHASE_RETURNS_KEY, JSON.stringify(purchaseReturns)); }
+      catch(error) { showToast('تعذر حفظ نسخة محلية لمرتجعات الموردين؛ ستتم محاولة مزامنتها مع السحابة.'); }
+      return true;
     }
 
     function loadSupplierPayments() {
@@ -2268,19 +2301,22 @@ input,select,textarea{border-radius:14px;border:1px solid #E3DCC9;background:#FF
       const names = [
         ...receipts.map(r => String(r.supplier || '').trim()),
         ...medicines.map(m => String(m.supplier || '').trim()),
-        ...supplierPayments.map(p => String(p.supplier || '').trim())
+        ...supplierPayments.map(p => String(p.supplier || '').trim()),
+        ...purchaseReturns.map(r => String(r.supplier || '').trim())
       ].filter(Boolean);
       return [...new Set(names)].sort((a, b) => a.localeCompare(b, 'ar'));
     }
 
     function supplierPurchases(name) {
-      return receipts.filter(r => String(r.supplier || '').trim() === name)
-        .reduce((sum, r) => sum + (Number(r.qty) || 0) * (Number(r.cost) || 0), 0);
+      const gross=receipts.filter(r => String(r.supplier || '').trim() === name).reduce((sum,r)=>sum+(Number(r.qty)||0)*(Number(r.cost)||0),0);
+      const returned=purchaseReturns.filter(r=>String(r.supplier||'').trim()===name).reduce((sum,r)=>sum+(Number(r.amount)||0),0);
+      return Math.max(0,gross-returned);
     }
 
     function supplierPaid(name) {
-      return supplierPayments.filter(p => String(p.supplier || '').trim() === name)
-        .reduce((sum, p) => sum + (Number(p.amount) || 0), 0);
+      const paid=supplierPayments.filter(p=>String(p.supplier||'').trim()===name).reduce((sum,p)=>sum+(Number(p.amount)||0),0);
+      const refunded=purchaseReturns.filter(r=>String(r.supplier||'').trim()===name && r.settlement==='cash-refund').reduce((sum,r)=>sum+(Number(r.amount)||0),0);
+      return Math.max(0,paid-refunded);
     }
 
     function renderSuppliers() {
@@ -2311,9 +2347,11 @@ input,select,textarea{border-radius:14px;border:1px solid #E3DCC9;background:#FF
       if (invoiceHistory) {
         const grouped = new Map();
         receipts.forEach(r => { const key = String(r.invoiceId || r.id); const item = grouped.get(key) || {id:key,supplier:r.supplier||'غير محدد',invoiceNo:r.invoiceNo||'',date:r.date,total:0,items:0}; item.total += (Number(r.qty)||0)*(Number(r.cost)||0); item.items += 1; grouped.set(key,item); });
-        const recentInvoices = [...grouped.values()].sort((a,b)=>new Date(b.date)-new Date(a.date)).slice(0,25);
+        const recentInvoices = [...grouped.values()].map(inv=>({...inv,total:Math.max(0,inv.total-purchaseReturns.filter(r=>String(r.invoiceId||'')===inv.id).reduce((n,r)=>n+(Number(r.amount)||0),0))})).sort((a,b)=>new Date(b.date)-new Date(a.date)).slice(0,25);
         invoiceHistory.innerHTML = recentInvoices.length ? recentInvoices.map(inv=>{ const settled=supplierInvoiceBalances(inv.supplier).find(x=>x.id===inv.id); const paid=settled?settled.paid:supplierPayments.filter(p=>String(p.invoiceId||'')===inv.id).reduce((n,p)=>n+(Number(p.amount)||0),0); const due=settled?settled.due:Math.max(0,inv.total-paid); return `<div class="rep-row"><div><b>${safeText(inv.supplier)}</b><div class="muted">${accountingDateLabel(inv.date)} · ${inv.invoiceNo?'فاتورة '+safeText(inv.invoiceNo):'بدون رقم'} · ${inv.items} صنف</div><small class="muted">مدفوع/مخصص: ${money(paid)} · متبقٍ: ${money(due)}</small></div><b>${money(inv.total)}</b></div>`; }).join('') : '<div class="muted">لا توجد فواتير مشتريات مسجلة بعد.</div>';
       }
+      const returnHistory=document.getElementById('supplierReturnHistory');
+      if(returnHistory){const recentReturns=[...purchaseReturns].sort((a,b)=>new Date(b.date)-new Date(a.date)).slice(0,30);returnHistory.innerHTML=recentReturns.length?recentReturns.map(r=>`<div class="list-row"><div><b>${safeText(r.supplier)}</b><div class="muted">${accountingDateLabel(r.date)} · ${safeText(r.name)} × ${number(r.qty)}</div><small class="muted">${r.settlement==='cash-refund'?'استرداد نقدي':'رصيد لدى المورد'} · ${safeText(r.reason||'')}</small></div><b>${money(r.amount)}</b></div>`).join(''):'<div class="muted">لا توجد مرتجعات مسجلة.</div>';}
       const history = document.getElementById('supplierPaymentHistory');
       const recent = [...supplierPayments].sort((a,b) => new Date(b.date)-new Date(a.date)).slice(0,30);
       if (history) history.innerHTML = recent.length ? recent.map(p => `<div class="list-row"><div><b>${safeText(p.supplier)}</b><div class="muted">${new Date(p.date).toLocaleString('ar')}</div>${p.note ? `<small class="muted">${safeText(p.note)}</small>` : ''}</div><b>${money(p.amount)}</b></div>`).join('') : '<div class="muted">لا توجد دفعات مسجلة حتى الآن.</div>';
@@ -2331,9 +2369,12 @@ input,select,textarea{border-radius:14px;border:1px solid #E3DCC9;background:#FF
         grouped.set(id,row);
       });
       const invoices=[...grouped.values()].sort((a,b)=>new Date(a.date||0)-new Date(b.date||0));
+      invoices.forEach(inv=>{ inv.total=Math.max(0,inv.total-purchaseReturns.filter(r=>String(r.invoiceId||'')===inv.id).reduce((n,r)=>n+(Number(r.amount)||0),0)); });
       let unallocatedCredit=supplierPayments.filter(p=>String(p.supplier||'').trim()===supplierName && !p.invoiceId).reduce((n,p)=>n+(Number(p.amount)||0),0);
       invoices.forEach(inv=>{
-        const directlyPaid=supplierPayments.filter(p=>String(p.invoiceId||'')===inv.id).reduce((n,p)=>n+(Number(p.amount)||0),0);
+        const grossPaid=supplierPayments.filter(p=>String(p.invoiceId||'')===inv.id).reduce((n,p)=>n+(Number(p.amount)||0),0);
+        const cashRefunds=purchaseReturns.filter(r=>String(r.invoiceId||'')===inv.id && r.settlement==='cash-refund').reduce((n,r)=>n+(Number(r.amount)||0),0);
+        const directlyPaid=Math.max(0,grossPaid-cashRefunds);
         inv.paid=Math.min(inv.total,directlyPaid);
         inv.due=Math.max(0,inv.total-inv.paid);
         unallocatedCredit+=Math.max(0,directlyPaid-inv.total);
@@ -2404,6 +2445,66 @@ input,select,textarea{border-radius:14px;border:1px solid #E3DCC9;background:#FF
       }
     });
 
+    function purchaseReturnableQty(receipt){
+      const already=purchaseReturns.filter(r=>String(r.receiptId)===String(receipt.id)).reduce((n,r)=>n+(Number(r.qty)||0),0);
+      const receiptRemaining=Math.max(0,(Number(receipt.qty)||0)-already);
+      const med=medicines.find(m=>String(m.id)===String(receipt.medId));
+      const lot=med?normalizeMedicineLots(med).lots.find(l=>String(l.id)===String(receipt.lotId)):null;
+      return Math.min(receiptRemaining,Math.max(0,Number(lot?.qty)||0));
+    }
+    function openPurchaseReturn(){
+      if(!['owner','manager'].includes(currentRole))return showToast('مرتجعات المشتريات متاحة للمالك والمدير فقط.');
+      const form=document.getElementById('purchaseReturnForm');form.reset();
+      const select=document.getElementById('purchaseReturnReceipt');
+      const options=receipts.filter(r=>purchaseReturnableQty(r)>0).sort((a,b)=>new Date(b.date||0)-new Date(a.date||0));
+      select.innerHTML='<option value="">اختر صنفاً من فاتورة سابقة</option>'+options.map(r=>`<option value="${safeText(r.id)}">${safeText(r.supplier||'مورد')} · ${safeText(r.name)} · متاح للإرجاع ${purchaseReturnableQty(r)} · ${money(r.cost)} للقطعة</option>`).join('');
+      document.getElementById('purchaseReturnQty').value='';document.getElementById('purchaseReturnQty').max='';document.getElementById('purchaseReturnValue').textContent='—';
+      document.getElementById('purchaseReturnModal').classList.add('show');
+    }
+    function closePurchaseReturn(){document.getElementById('purchaseReturnModal').classList.remove('show');}
+    function updatePurchaseReturnHint(){
+      const receipt=receipts.find(r=>String(r.id)===String(document.getElementById('purchaseReturnReceipt').value));
+      const qtyEl=document.getElementById('purchaseReturnQty');
+      if(!receipt){qtyEl.max='';document.getElementById('purchaseReturnValue').textContent='—';return;}
+      const available=purchaseReturnableQty(receipt);qtyEl.max=String(available);
+      const qty=Math.max(0,Math.floor(Number(qtyEl.value)||0));
+      document.getElementById('purchaseReturnValue').textContent=money(qty*(Number(receipt.cost)||0))+' · المتاح للإرجاع '+number(available);
+    }
+    document.getElementById('purchaseReturnForm').addEventListener('submit',function(event){
+      event.preventDefault();
+      if(!['owner','manager'].includes(currentRole))return showToast('ليست لديك صلاحية تسجيل مرتجع مشتريات.');
+      const receipt=receipts.find(r=>String(r.id)===String(document.getElementById('purchaseReturnReceipt').value));
+      const qty=Number(document.getElementById('purchaseReturnQty').value);
+      const settlement=document.getElementById('purchaseReturnSettlement').value;
+      const reason=document.getElementById('purchaseReturnReason').value.trim();
+      if(!receipt)return showToast('اختر صنفاً من فاتورة شراء سابقة.');
+      const available=purchaseReturnableQty(receipt);
+      if(!Number.isInteger(qty)||qty<=0||qty>available)return showToast('الكمية المرتجعة يجب أن تكون بين 1 و'+available+'.');
+      if(!reason)return showToast('أدخل سبب الإرجاع.');
+      const med=medicines.find(m=>String(m.id)===String(receipt.medId));
+      if(!med)return showToast('تعذر العثور على الدواء المرتبط بالفاتورة.');
+      const current=normalizeMedicineLots(med);
+      const lot=current.lots.find(l=>String(l.id)===String(receipt.lotId));
+      if(!lot||Number(lot.qty)<qty)return showToast('الكمية المتاحة في دفعة الشراء أقل من الكمية المطلوبة للإرجاع. لا يمكن إتمام المرتجع.');
+      const amount=qty*(Number(receipt.cost)||0);
+      if(!(amount>0))return showToast('قيمة المرتجع غير صحيحة.');
+      if(settlement==='cash-refund'&&!confirm('هل استلمت فعلياً مبلغ '+money(amount)+' نقداً من المورد؟ سيتم تسجيله كقبض في الصندوق.'))return;
+      const returnRecord={id:crypto.randomUUID?crypto.randomUUID():'purchase_return_'+Date.now()+'_'+Math.random().toString(36).slice(2,8),receiptId:receipt.id,invoiceId:String(receipt.invoiceId||receipt.id),invoiceNo:receipt.invoiceNo||'',supplier:receipt.supplier||'',medId:receipt.medId,name:receipt.name,lotId:receipt.lotId,qty,cost:Number(receipt.cost)||0,amount,settlement,reason,date:new Date().toISOString()};
+      const before=medicines;
+      try{
+        const updatedLots=current.lots.map(l=>String(l.id)===String(receipt.lotId)?{...l,qty:Number(l.qty)-qty}:l).filter(l=>Number(l.qty)>0);
+        medicines=medicines.map(m=>String(m.id)===String(med.id)?{...current,lots:updatedLots,quantity:updatedLots.reduce((n,l)=>n+(Number(l.qty)||0),0)}:m);
+        purchaseReturns.push(returnRecord);
+        if(!saveMedicines()||!savePurchaseReturns())throw new Error('تعذر حفظ المخزون أو سجل المرتجع.');
+        if(!postPurchaseReturnAccounting(returnRecord))throw new Error('تعذر ترحيل قيد المرتجع؛ راجع دفتر الأستاذ قبل إعادة المحاولة.');
+        closePurchaseReturn();renderSuppliers();renderInventory();renderAccounting();
+        showToast('تم تسجيل المرتجع وتحديث دفعة المخزون وحساب المورد.');
+      }catch(error){
+        medicines=before;purchaseReturns=purchaseReturns.filter(r=>String(r.id)!==String(returnRecord.id));saveMedicines();savePurchaseReturns();
+        showToast('تعذر إكمال المرتجع: '+(error.message||'خطأ غير معروف'));
+      }
+    });
+
     function accountingDateLabel(value) {
       const d = new Date(value);
       return Number.isNaN(d.getTime()) ? '—' : d.toLocaleString('ar-SY', { dateStyle: 'short', timeStyle: 'short' });
@@ -2430,6 +2531,7 @@ input,select,textarea{border-radius:14px;border:1px solid #E3DCC9;background:#FF
       supplierPayments.forEach(payment => {
         if (new Date(payment.date || 0) >= start) entries.push({ date: payment.date, type: 'supplier-payment', title: 'دفعة لمورد', detail: payment.supplier || '', amount: Number(payment.amount) || 0 });
       });
+      purchaseReturns.forEach(ret=>{if(new Date(ret.date||0)>=start)entries.push({date:ret.date,type:'purchase-return',title:'مرتجع مشتريات',detail:(ret.supplier||'')+' · '+(ret.name||'')+' × '+number(ret.qty)+' · '+(ret.settlement==='cash-refund'?'استرداد نقدي':'رصيد لدى المورد'),amount:Number(ret.amount)||0});});
       cashTransactions.forEach(tx => {
         if (tx.type === 'expense' && new Date(tx.date || 0) >= start) entries.push({ date: tx.date, type: 'expense', title: tx.paymentStatus === 'unpaid' ? 'مصروف مستحق غير مدفوع' : 'مصروف مدفوع', detail: [tx.category, tx.note].filter(Boolean).join(' · '), amount: Number(tx.amount) || 0 });
       });
@@ -2456,6 +2558,7 @@ input,select,textarea{border-radius:14px;border:1px solid #E3DCC9;background:#FF
       supplierPayments.forEach(pay => {
         if (new Date(pay.date || 0) >= openingDate) entries.push({ id: 'sp-' + pay.id, date: pay.date, direction: 'out', title: 'دفعة لمورد', detail: pay.supplier || '', amount: Number(pay.amount) || 0 });
       });
+      purchaseReturns.filter(ret=>ret.settlement==='cash-refund').forEach(ret=>{if(new Date(ret.date||0)>=openingDate)entries.push({id:'pr-'+ret.id,date:ret.date,direction:'in',title:'استرداد نقدي من مورد',detail:(ret.supplier||'')+' · '+(ret.name||''),amount:Number(ret.amount)||0});});
       cashTransactions.forEach(tx => {
         // المصروف المستحق لا يؤثر على الصندوق حتى التسديد الفعلي.
         if (tx.type === 'expense' && tx.paymentStatus === 'unpaid') return;
@@ -2592,6 +2695,20 @@ input,select,textarea{border-radius:14px;border:1px solid #E3DCC9;background:#FF
     function postPurchaseAccounting(receipt){
       const amount=(Number(receipt.qty)||0)*(Number(receipt.cost)||0); if(amount<=0)return false;
       return postLinkedJournal('purchase_receipt',receipt.id,receipt.date,'استلام بضاعة من '+(receipt.supplier||'مورد غير محدد'),[{account:'120',debit:amount,credit:0},{account:'201',debit:0,credit:amount}]);
+    }
+    function postPurchaseReturnAccounting(ret){
+      const amount=Number(ret.amount)||0;if(amount<=0)return false;
+      // المرتجع يخفض ذمة المورد دائماً ويخفض قيمة المخزون؛ قبض النقد يسجل بقيد مستقل.
+      const returned=postLinkedJournal('purchase_return',ret.id,ret.date,'مرتجع مشتريات إلى '+(ret.supplier||'مورد')+' · '+(ret.name||''),[{account:'201',debit:amount,credit:0},{account:'120',debit:0,credit:amount}]);
+      if(!returned)return false;
+      if(ret.settlement!=='cash-refund')return true;
+      const refund=postLinkedJournal('purchase_return_refund',ret.id,ret.date,'استرداد نقدي من المورد '+(ret.supplier||''),[{account:'101',debit:amount,credit:0},{account:'201',debit:0,credit:amount}]);
+      if(!refund){
+        const original=journalRowsAll().find(j=>j.sourceType==='purchase_return'&&String(j.sourceId)===String(ret.id));
+        if(original){const reversalId='rollback_purchase_return_'+ret.id;if(!cashTransactions.some(x=>x&&x.type==='journal'&&x.sourceType==='purchase_return_rollback'&&String(x.sourceId)===reversalId)){const reversed=(original.lines||[]).map(l=>({account:l.account,debit:Number(l.credit)||0,credit:Number(l.debit)||0}));const debit=reversed.reduce((n,l)=>n+l.debit,0);cashTransactions.push({id:'auto_reverse_'+reversalId,type:'journal',sourceType:'purchase_return_rollback',sourceId:reversalId,date:new Date().toISOString(),description:'عكس قيد مرتجع غير مكتمل',category:'قيد عكسي آلي',amount:debit,lines:reversed,autoGenerated:true});saveCashTransactions();}}
+        return false;
+      }
+      return true;
     }
     function postSupplierPaymentAccounting(payment){
       const amount=Number(payment.amount)||0; if(amount<=0)return false;
@@ -3064,7 +3181,7 @@ input,select,textarea{border-radius:14px;border:1px solid #E3DCC9;background:#FF
           exportedAt: new Date().toISOString(),
           pharmacyId: window.EBLA_ACTIVE_PHARMACY_ID || null,
           pharmacyName: window.EBLA_ACTIVE_PHARMACY_NAME || null,
-          medicines, sales, receipts, supplierPayments, cashTransactions, purchaseOrders,
+          medicines, sales, receipts, supplierPayments, purchaseReturns, cashTransactions, purchaseOrders,
           cashCloses: (window.EBLA_loadCashCloses ? window.EBLA_loadCashCloses() : [])
         };
         const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
@@ -3104,6 +3221,7 @@ input,select,textarea{border-radius:14px;border:1px solid #E3DCC9;background:#FF
             ...(Array.isArray(data.sales) ? [['المبيعات', sales.length, data.sales.length]] : []),
             ...(Array.isArray(data.receipts) ? [['استلام البضاعة', receipts.length, data.receipts.length]] : []),
             ...(Array.isArray(data.supplierPayments) ? [['دفعات الموردين', supplierPayments.length, data.supplierPayments.length]] : []),
+            ...(Array.isArray(data.purchaseReturns) ? [['مرتجعات الموردين', purchaseReturns.length, data.purchaseReturns.length]] : []),
             ...(Array.isArray(data.cashTransactions) ? [['حركات الصندوق', cashTransactions.length, data.cashTransactions.length]] : []),
             ['طلبات الشراء', purchaseOrders.length, Array.isArray(data.purchaseOrders) ? data.purchaseOrders.length : 0],
             ['إغلاقات الصندوق', (window.EBLA_loadCashCloses ? window.EBLA_loadCashCloses() : []).length, Array.isArray(data.cashCloses) ? data.cashCloses.length : 0]
@@ -3117,6 +3235,7 @@ input,select,textarea{border-radius:14px;border:1px solid #E3DCC9;background:#FF
           if (Array.isArray(data.sales)) { sales = data.sales; saveSales(); }
           if (Array.isArray(data.receipts)) { receipts = data.receipts; saveReceipts(); }
           if (Array.isArray(data.supplierPayments)) { supplierPayments = data.supplierPayments; saveSupplierPayments(); }
+          purchaseReturns=Array.isArray(data.purchaseReturns)?data.purchaseReturns:[];savePurchaseReturns();
           if (Array.isArray(data.cashTransactions)) { cashTransactions = data.cashTransactions; saveCashTransactions(); }
           purchaseOrders = Array.isArray(data.purchaseOrders) ? data.purchaseOrders : []; savePurchaseOrders();
           if (window.saveCashCloses) window.saveCashCloses(Array.isArray(data.cashCloses) ? data.cashCloses : []);
@@ -3217,6 +3336,7 @@ const K = {
   sales:            { key: SALES_KEY,             get: () => sales,            set: v => { sales = v; } },
   receipts:         { key: RECEIPTS_KEY,          get: () => receipts,         set: v => { receipts = v; } },
   supplierPayments: { key: SUPPLIER_PAYMENTS_KEY, get: () => supplierPayments, set: v => { supplierPayments = v; } },
+  purchaseReturns: { key: PURCHASE_RETURNS_KEY, get: () => purchaseReturns, set: v => { purchaseReturns = v; } },
   cashTransactions: { key: CASH_TRANSACTIONS_KEY, get: () => cashTransactions, set: v => { cashTransactions = v; } },
   purchaseOrders:   { key: PURCHASE_ORDERS_KEY, get: () => purchaseOrders, set: v => { purchaseOrders = v; } },
   cashCloses:       { key: null, get: () => window.EBLA_loadCashCloses ? window.EBLA_loadCashCloses() : [], set: v => { if (window.EBLA_saveCashCloses) window.EBLA_saveCashCloses(v); } }
@@ -3278,6 +3398,7 @@ function activateTenantStorage(pharmacyId) {
     sales: 'ebla_' + pharmacyId + '_sales_v2',
     receipts: 'ebla_' + pharmacyId + '_receipts_v2',
     supplierPayments: 'ebla_' + pharmacyId + '_supplierPayments_v2',
+    purchaseReturns: 'ebla_' + pharmacyId + '_purchaseReturns_v1',
     cashTransactions: 'ebla_' + pharmacyId + '_cashTransactions_v1',
     purchaseOrders: 'ebla_' + pharmacyId + '_purchaseOrders_v1',
     cashCloses: 'ebla_' + pharmacyId + '_cashCloses_v1'
@@ -3292,7 +3413,7 @@ function activateTenantStorage(pharmacyId) {
     } else values[kind] = [];
   }
   STORAGE_KEY = newKeys.medicines; SALES_KEY = newKeys.sales;
-  RECEIPTS_KEY = newKeys.receipts; SUPPLIER_PAYMENTS_KEY = newKeys.supplierPayments;
+  RECEIPTS_KEY = newKeys.receipts; SUPPLIER_PAYMENTS_KEY = newKeys.supplierPayments; PURCHASE_RETURNS_KEY = newKeys.purchaseReturns;
   for (const kind of kinds) {
     K[kind].key = newKeys[kind];
     K[kind].set(kind === 'medicines' ? normalizeAllMedicineLots(Array.isArray(values[kind]) ? values[kind] : []) : (Array.isArray(values[kind]) ? values[kind] : []));
@@ -3541,7 +3662,7 @@ async function push(kind) {
 
 // الحفظ المحلي اختياري؛ مزامنة Firestore هي المرجع الأساسي لكل صيدلية.
 const wrap = (fn, kind) => { const orig = window[fn]; window[fn] = function () { const ok = orig.apply(this, arguments); if (ok) push(kind); return ok; }; };
-wrap('saveMedicines', 'medicines'); wrap('saveSales', 'sales'); wrap('saveReceipts', 'receipts'); wrap('saveSupplierPayments', 'supplierPayments'); wrap('saveCashTransactions', 'cashTransactions'); wrap('savePurchaseOrders', 'purchaseOrders'); wrap('saveCashCloses', 'cashCloses');
+wrap('saveMedicines', 'medicines'); wrap('saveSales', 'sales'); wrap('saveReceipts', 'receipts'); wrap('saveSupplierPayments', 'supplierPayments'); wrap('savePurchaseReturns', 'purchaseReturns'); wrap('saveCashTransactions', 'cashTransactions'); wrap('savePurchaseOrders', 'purchaseOrders'); wrap('saveCashCloses', 'cashCloses');
 
 function rerender() { try { renderDashboard(); renderInventory(); renderSell(); renderReports(); renderDebts(); renderAccounting(); renderEblaIntelligence(); renderPurchasing(); if (window.EBLA_refreshCashClose) window.EBLA_refreshCashClose(); } catch (e) {} }
 
@@ -3650,7 +3771,7 @@ window.resetTrialPharmacyData = async function () {
       ready[kind] = true;
       if (!tenantStorageSet(K[kind].key, '[]')) throw new Error('تعذر تصفير التخزين المحلي لمجموعة ' + kind + '.');
     }
-    medicines = []; sales = []; receipts = []; supplierPayments = []; cashTransactions = []; purchaseOrders = [];
+    medicines = []; sales = []; receipts = []; supplierPayments = []; purchaseReturns = []; cashTransactions = []; purchaseOrders = [];
     if (window.saveCashCloses) window.saveCashCloses([]);
     rerender();
     status.textContent = 'تم التصفير والتحقق من خلو المجموعات التشغيلية السحابية. بيانات الصيدلية وإعداداتها والمستخدمون والصلاحيات وقاعدة الأدوية المشتركة محفوظة.';
