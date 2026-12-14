@@ -3071,12 +3071,38 @@ const K = {
 };
 const kinds = Object.keys(K);
 const cloud = {}, ready = {};
-let unsubs = [], gateTimer = null, catalogUnsub = null;
+let unsubs = [], gateTimer = null, catalogUnsub = null, profileUnsub = null;
+let authCheckId = 0, authGateNotice = '';
 let sharedDrugCatalog = [];
 let catalogReady = false;
 let cashCloudUnavailable = false;
 let cashCloseCloudUnavailable = false;
 const $ = id => document.getElementById(id);
+
+// Stop all tenant listeners and clear only in-memory workspace data.
+// Per-pharmacy local backups remain untouched and are reloaded only after a fresh membership check.
+function clearWorkspaceSession() {
+  unsubs.forEach(stop => { try { stop(); } catch (e) {} });
+  unsubs = [];
+  if (catalogUnsub) { try { catalogUnsub(); } catch (e) {} catalogUnsub = null; }
+  if (profileUnsub) { try { profileUnsub(); } catch (e) {} profileUnsub = null; }
+  if (gateTimer) { clearTimeout(gateTimer); gateTimer = null; }
+  activePharmacyId = null;
+  activePharmacyName = '';
+  currentRole = '';
+  isPlatformAdmin = false;
+  catalogReady = false;
+  sharedDrugCatalog = [];
+  cashCloudUnavailable = false;
+  cashCloseCloudUnavailable = false;
+  kinds.forEach(kind => {
+    ready[kind] = false;
+    cloud[kind] = {};
+    // Do not call the cashCloses setter here: it writes to persistent tenant storage.
+    if (kind !== 'cashCloses') K[kind].set([]);
+  });
+  if ($('platformAdminNav')) $('platformAdminNav').style.display = 'none';
+}
 
 function tenantCollection(kind) {
   if (!activePharmacyId) throw new Error('لم يتم تحديد الصيدلية');
@@ -3484,13 +3510,17 @@ window.resetTrialPharmacyData = async function () {
 };
 
 function startSync() {
+  const sessionId = authCheckId;
   $('gateForm').style.display = 'none';
   $('gateMsg').textContent = 'جاري مزامنة بيانات ' + activePharmacyName + '…';
   gateTimer = setTimeout(() => { $('gateMsg').textContent = 'المزامنة بطيئة، تأكد من الإنترنت وانتظر قليلاً…'; }, 8000);
   kinds.forEach(kind => {
     if (kind === 'cashCloses' && currentRole === 'employee') { ready[kind] = true; cloud[kind] = {}; return; }
-    unsubs.push(onSnapshot(tenantCollection(kind), s => onSnap(kind, s),
-    e => {
+    unsubs.push(onSnapshot(tenantCollection(kind), s => {
+      if (sessionId !== authCheckId) return;
+      onSnap(kind, s);
+    }, e => {
+      if (sessionId !== authCheckId) return;
       if ((kind === 'cashTransactions' || kind === 'cashCloses') && e.code === 'permission-denied') {
         // لا نمنع دخول الصيدلية عند غياب صلاحية مجموعة الصندوق، لكن نوضح أن المزامنة غير مكتملة.
         if (kind === 'cashTransactions') cashCloudUnavailable = true;
@@ -3641,37 +3671,83 @@ window.createPlatformPharmacy = async function () {
 };
 
 onAuthStateChanged(auth, async u => {
-  unsubs.forEach(f => f()); unsubs = [];
-  if (catalogUnsub) { catalogUnsub(); catalogUnsub = null; }
-  activePharmacyId = null; activePharmacyName = ''; currentRole = ''; isPlatformAdmin = false; $('platformAdminNav').style.display = 'none';
-  catalogReady = false; sharedDrugCatalog = [];
-  kinds.forEach(k => { ready[k] = false; cloud[k] = {}; });
+  const sessionId = ++authCheckId;
+  clearWorkspaceSession();
   $('logoutBtn').style.display = u ? '' : 'none';
+  $('authGate').style.display = 'flex';
   if (!u) {
-    $('authGate').style.display = 'flex'; $('gateForm').style.display = ''; $('gateMsg').textContent = '';
+    $('gateForm').style.display = '';
+    $('gateMsg').textContent = authGateNotice;
+    authGateNotice = '';
     return;
   }
-  $('authGate').style.display = 'flex'; $('gateForm').style.display = 'none';
+  $('gateForm').style.display = 'none';
   $('gateMsg').textContent = 'جاري التحقق من عضوية الحساب…';
   try {
     await loadUserWorkspace(u);
+    if (sessionId !== authCheckId || auth.currentUser?.uid !== u.uid) return;
     await verifyPlatformAdmin(u);
+    if (sessionId !== authCheckId || auth.currentUser?.uid !== u.uid) return;
     startSync();
+    // Keep the membership document under observation so an administrator's later deactivation
+    // also closes an already-open session, not only the next login attempt.
+    profileUnsub = onSnapshot(doc(db, 'users', u.uid), snap => {
+      if (sessionId !== authCheckId) return;
+      const liveProfile = snap.exists() ? snap.data() : null;
+      const stillAuthorized = liveProfile && liveProfile.active === true
+        && String(liveProfile.pharmacyId || '') === activePharmacyId
+        && liveProfile.role === currentRole;
+      if (stillAuthorized) return;
+      authGateNotice = 'تم إيقاف الحساب أو تغيير عضويته. تم إنهاء الجلسة لحماية بيانات الصيدلية.';
+      clearWorkspaceSession();
+      $('authGate').style.display = 'flex';
+      $('gateForm').style.display = 'none';
+      $('gateMsg').textContent = 'تغيّرت حالة العضوية. جارٍ تسجيل الخروج…';
+      signOut(auth).catch(() => {
+        $('gateMsg').textContent = 'تغيّرت حالة العضوية، لكن تعذر إنهاء جلسة Firebase تلقائياً. أعد المحاولة أو سجّل الخروج يدوياً.';
+      });
+    }, e => {
+      if (sessionId !== authCheckId) return;
+      if (e.code === 'permission-denied') {
+        authGateNotice = 'تعذر التحقق المستمر من عضوية الحساب. تم إنهاء الجلسة احتياطياً.';
+        clearWorkspaceSession();
+        $('authGate').style.display = 'flex';
+        $('gateForm').style.display = 'none';
+        $('gateMsg').textContent = 'تعذر التحقق من العضوية. جارٍ تسجيل الخروج…';
+        signOut(auth).catch(() => {
+          $('gateMsg').textContent = 'تعذر التحقق من العضوية وإنهاء الجلسة تلقائياً. أعد المحاولة أو سجّل الخروج يدوياً.';
+        });
+      }
+    });
     catalogUnsub = onSnapshot(collection(db, 'drug_catalog'), snap => {
+      if (sessionId !== authCheckId) return;
       sharedDrugCatalog = snap.docs.map(d => ({id:d.id, ...d.data()}));
       catalogReady = true;
       if ($('page-platform-admin')?.classList.contains('active')) window.renderSharedCatalogAdmin();
       const q = $('medicineName')?.value || '';
       if (q.length >= 2 && $('medicineModal')?.classList.contains('show')) window.searchSharedDrugCatalog();
     }, e => {
+      if (sessionId !== authCheckId) return;
       catalogReady = false;
       if ($('catalogStatus')) $('catalogStatus').textContent = 'تعذر تحميل قاعدة الأدوية: ' + (e.code || 'تحقق من صلاحيات Firestore Rules');
     });
   } catch (e) {
-    $('gateForm').style.display = 'none';
-    $('gateMsg').textContent = e.code === 'permission-denied'
-      ? 'تعذر قراءة ملف العضوية أو الصيدلية. يجب تحديث Firestore Rules قبل تشغيل النسخة الجديدة.'
+    if (sessionId !== authCheckId) return;
+    const reason = e.code === 'permission-denied'
+      ? 'تعذر التحقق من عضوية الحساب أو الصيدلية بسبب الصلاحيات. راجع Firestore Rules.'
       : (e.message || 'تعذر تحميل بيانات الحساب.');
+    clearWorkspaceSession();
+    authGateNotice = reason + ' تم إنهاء جلسة الدخول؛ سجّل الدخول بعد تصحيح حالة الحساب.';
+    $('authGate').style.display = 'flex';
+    $('gateForm').style.display = 'none';
+    $('gateMsg').textContent = 'تم رفض الدخول. جارٍ تسجيل الخروج…';
+    try {
+      await signOut(auth);
+      // onAuthStateChanged(null) restores the login form and displays authGateNotice.
+    } catch (signOutError) {
+      $('gateMsg').textContent = reason + ' تعذر إنهاء جلسة Firebase تلقائياً؛ أعد المحاولة أو سجّل الخروج يدوياً.';
+      $('gateForm').style.display = 'none';
+    }
   }
 });
 
@@ -3683,7 +3759,13 @@ $('loginBtn').onclick = async () => {
     $('gateMsg').textContent = m[e.code] || e.code;
   }
 };
-$('logoutBtn').onclick = () => { if (confirm('تسجيل الخروج؟')) signOut(auth); };
+$('logoutBtn').onclick = async () => {
+  if (!confirm('تسجيل الخروج؟')) return;
+  $('logoutBtn').disabled = true;
+  try { await signOut(auth); }
+  catch (e) { $('gateMsg').textContent = 'تعذر تسجيل الخروج: ' + (e.code || e.message || 'خطأ غير معروف'); }
+  finally { $('logoutBtn').disabled = false; }
+};
 </script>
 
 <script>
