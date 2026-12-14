@@ -745,6 +745,7 @@ input,select,textarea{border-radius:14px;border:1px solid #E3DCC9;background:#FF
       <div class="field" style="margin-top:12px"><label for="manualPurchaseSupplier">اسم المورد *</label><input id="manualPurchaseSupplier" list="supplierNamesList" maxlength="100" placeholder="اكتب اسم المورد"></div>
       <div class="section-heading" style="margin:14px 0 8px"><b>الأدوية والكميات المطلوبة</b><button type="button" class="btn small secondary" onclick="addManualPurchaseOrderRow()">＋ إضافة دواء</button></div>
       <div id="manualPurchaseOrderRows"></div>
+      <div id="manualPurchaseOrderFeedback" class="notice" style="display:none;margin-top:10px" role="status" aria-live="polite"></div>
       <div class="form-actions"><button type="button" class="btn light" onclick="closeManualPurchaseOrder()">إلغاء</button><button type="button" class="btn" onclick="saveManualPurchaseOrder()">حفظ أمر الشراء</button></div>
     </div>
   </div>
@@ -1993,10 +1994,18 @@ input,select,textarea{border-radius:14px;border:1px solid #E3DCC9;background:#FF
       renderPurchaseOrders();
     }
     let manualPurchaseOrderRows = [];
+    function setManualPurchaseOrderFeedback(message, isError=true) {
+      const el=document.getElementById('manualPurchaseOrderFeedback');
+      if(!el)return;
+      el.textContent=message||'';
+      el.style.display=message?'block':'none';
+      el.style.borderColor=isError?'#d97706':'#16a34a';
+    }
     function openManualPurchaseOrder() {
       if (!['owner','manager'].includes(currentRole)) return showToast('إنشاء أمر شراء متاح للمالك والمدير فقط.');
       manualPurchaseOrderRows = [{medId:'',qty:'',cost:''}];
       document.getElementById('manualPurchaseSupplier').value = '';
+      setManualPurchaseOrderFeedback('');
       renderManualPurchaseOrderRows();
       document.getElementById('manualPurchaseOrderModal').classList.add('show');
     }
@@ -2008,8 +2017,10 @@ input,select,textarea{border-radius:14px;border:1px solid #E3DCC9;background:#FF
     function updateManualPurchaseOrderRow(index,key,value) {
       if (!manualPurchaseOrderRows[index]) return;
       manualPurchaseOrderRows[index][key]=value;
-      if(key==='medId' && value){const med=medicines.find(m=>String(m.id)===String(value));if(med)manualPurchaseOrderRows[index].cost=String(med.purchasePrice??'');}
-      renderManualPurchaseOrderRows();
+      if(key==='medId'){
+        if(value){const med=medicines.find(m=>String(m.id)===String(value));if(med)manualPurchaseOrderRows[index].cost=String(med.purchasePrice??'');}
+        renderManualPurchaseOrderRows();
+      }
     }
     function removeManualPurchaseOrderRow(index) {
       if(manualPurchaseOrderRows.length<=1)return showToast('يجب إضافة دواء واحد على الأقل.');
@@ -2018,20 +2029,28 @@ input,select,textarea{border-radius:14px;border:1px solid #E3DCC9;background:#FF
     function renderManualPurchaseOrderRows() {
       const host=document.getElementById('manualPurchaseOrderRows'); if(!host)return;
       const options='<option value="">اختر الدواء</option>'+medicines.slice().sort((a,b)=>String(a.name).localeCompare(String(b.name),'ar')).map(m=>`<option value="${safeText(m.id)}">${safeText(m.name)} · المتاح ${number(m.quantity)}</option>`).join('');
-      host.innerHTML=manualPurchaseOrderRows.map((r,i)=>`<div class="form-card" style="padding:10px;margin:8px 0"><div class="field"><label>الدواء *</label><select onchange="updateManualPurchaseOrderRow(${i},'medId',this.value)">${options.replace(`value="${safeText(r.medId)}"`,`value="${safeText(r.medId)}" selected`)}</select></div><div class="form-grid" style="margin-top:8px"><div class="field"><label>الكمية المطلوبة *</label><input type="number" min="1" step="1" value="${safeText(r.qty)}" onchange="updateManualPurchaseOrderRow(${i},'qty',this.value)"></div><div class="field"><label>تكلفة الوحدة التقديرية</label><input type="number" min="0" step="any" value="${safeText(r.cost)}" onchange="updateManualPurchaseOrderRow(${i},'cost',this.value)"></div></div>${manualPurchaseOrderRows.length>1?`<button type="button" class="btn light small" style="margin-top:8px" onclick="removeManualPurchaseOrderRow(${i})">حذف الصنف</button>`:''}</div>`).join('');
+      host.innerHTML=manualPurchaseOrderRows.map((r,i)=>`<div class="form-card" style="padding:10px;margin:8px 0"><div class="field"><label>الدواء *</label><select onchange="updateManualPurchaseOrderRow(${i},'medId',this.value)">${options.replace(`value="${safeText(r.medId)}"`,`value="${safeText(r.medId)}" selected`)}</select></div><div class="form-grid" style="margin-top:8px"><div class="field"><label>الكمية المطلوبة *</label><input type="number" min="1" step="1" value="${safeText(r.qty)}" oninput="updateManualPurchaseOrderRow(${i},'qty',this.value)"></div><div class="field"><label>تكلفة الوحدة التقديرية</label><input type="number" min="0" step="any" value="${safeText(r.cost)}" oninput="updateManualPurchaseOrderRow(${i},'cost',this.value)"></div></div>${manualPurchaseOrderRows.length>1?`<button type="button" class="btn light small" style="margin-top:8px" onclick="removeManualPurchaseOrderRow(${i})">حذف الصنف</button>`:''}</div>`).join('');
     }
     function saveManualPurchaseOrder() {
-      if(!['owner','manager'].includes(currentRole))return showToast('إنشاء أمر شراء متاح للمالك والمدير فقط.');
-      const supplier=document.getElementById('manualPurchaseSupplier').value.trim();
-      if(!supplier)return showToast('أدخل اسم المورد.');
-      if(!manualPurchaseOrderRows.length||manualPurchaseOrderRows.some(r=>!r.medId||!Number.isInteger(Number(r.qty))||Number(r.qty)<=0||(r.cost!==''&&(!Number.isFinite(Number(r.cost))||Number(r.cost)<0))))return showToast('تحقق من اختيار كل دواء وإدخال كمية صحيحة وتكلفة صالحة.');
-      const seen=new Set();
-      for(const row of manualPurchaseOrderRows){const id=String(row.medId);if(seen.has(id))return showToast('لا تكرر الدواء نفسه في أكثر من سطر؛ اجمع الكمية في سطر واحد.');seen.add(id);if(!medicines.some(m=>String(m.id)===id))return showToast('أحد الأدوية لم يعد موجوداً؛ حدّث الصفحة وحاول مجدداً.');}
-      const items=manualPurchaseOrderRows.map(r=>{const med=medicines.find(m=>String(m.id)===String(r.medId));return {medId:med.id,name:med.name,orderedQty:Number(r.qty),receivedQty:0,unitCost:r.cost===''?Math.max(0,Number(med.purchasePrice)||0):Number(r.cost)};});
-      const order={id:makePurchaseOrderId(),supplier,status:'open',items,createdAt:new Date().toISOString(),createdBy:auth?.currentUser?.uid||'',note:'أمر شراء يدوي'};
-      purchaseOrders.unshift(order);
-      if(!savePurchaseOrders()){purchaseOrders.shift();return showToast('تعذر حفظ أمر الشراء؛ لم يتم إنشاء الطلب.');}
-      closeManualPurchaseOrder();renderPurchasing();showToast('تم حفظ أمر الشراء. لم يتغير المخزون أو حساب المورد.');
+      try {
+        setManualPurchaseOrderFeedback('');
+        if(!['owner','manager'].includes(currentRole)){setManualPurchaseOrderFeedback('حسابك لا يملك صلاحية إنشاء أوامر الشراء.');return;}
+        const supplier=document.getElementById('manualPurchaseSupplier').value.trim();
+        if(!supplier){setManualPurchaseOrderFeedback('أدخل اسم المورد أولاً.');document.getElementById('manualPurchaseSupplier').focus();return;}
+        if(!manualPurchaseOrderRows.length||manualPurchaseOrderRows.some(r=>!r.medId||!Number.isInteger(Number(r.qty))||Number(r.qty)<=0||(r.cost!==''&&(!Number.isFinite(Number(r.cost))||Number(r.cost)<0)))){setManualPurchaseOrderFeedback('تحقق من اختيار كل دواء وإدخال كمية صحيحة وتكلفة صالحة.');return;}
+        const seen=new Set();
+        for(const row of manualPurchaseOrderRows){const id=String(row.medId);if(seen.has(id)){setManualPurchaseOrderFeedback('لا تكرر الدواء نفسه في أكثر من سطر؛ اجمع الكمية في سطر واحد.');return;}seen.add(id);if(!medicines.some(m=>String(m.id)===id)){setManualPurchaseOrderFeedback('أحد الأدوية لم يعد موجوداً؛ حدّث الصفحة وحاول مجدداً.');return;}}
+        const items=manualPurchaseOrderRows.map(r=>{const med=medicines.find(m=>String(m.id)===String(r.medId));return {medId:med.id,name:med.name,orderedQty:Number(r.qty),receivedQty:0,unitCost:r.cost===''?Math.max(0,Number(med.purchasePrice)||0):Number(r.cost)};});
+        const order={id:makePurchaseOrderId(),supplier,status:'open',items,createdAt:new Date().toISOString(),createdBy:auth?.currentUser?.uid||'',note:'أمر شراء يدوي'};
+        purchaseOrders.unshift(order);
+        if(!savePurchaseOrders()){purchaseOrders.shift();setManualPurchaseOrderFeedback('تعذر حفظ أمر الشراء. لم يتم إنشاء الطلب.');return;}
+        closeManualPurchaseOrder();
+        try { renderPurchasing(); } catch(renderError) { console.error('Purchase order saved; render failed',renderError); showToast('تم حفظ أمر الشراء، لكن تعذر تحديث العرض. أعد فتح شاشة المشتريات.'); return; }
+        showToast('تم حفظ أمر الشراء. لم يتغير المخزون أو حساب المورد.');
+      } catch(error) {
+        console.error('saveManualPurchaseOrder failed',error);
+        setManualPurchaseOrderFeedback('تعذر إكمال الحفظ بسبب خطأ: '+(error?.message||'خطأ غير معروف')+'. لم نؤكد إنشاء الطلب.');
+      }
     }
 
     function makePurchaseOrderId() { return crypto.randomUUID ? crypto.randomUUID() : 'po_' + Date.now() + '_' + Math.random().toString(36).slice(2,8); }
