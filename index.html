@@ -2131,9 +2131,24 @@ input,select,textarea{border-radius:14px;border:1px solid #E3DCC9;background:#FF
       if (!Number.isFinite(paid) || paid<0 || paid>total+0.000001) return showToast('المبلغ المدفوع يجب أن يكون بين صفر وإجمالي الفاتورة.');
       if (pendingPurchaseOrderReceipt) {
         const po=purchaseOrders.find(o=>String(o.id)===String(pendingPurchaseOrderReceipt.orderId));
-        if(!po || po.status==='cancelled' || String(po.supplier)!==String(supplier)) return showToast('طلب الشراء غير متاح أو أن اسم المورد لا يطابق الطلب.');
-        for(const row of purchaseInvoiceRows){ const line=(po.items||[]).find(x=>String(x.medId)===String(row.medId)); const remaining=line?Math.max(0,(Number(line.orderedQty)||0)-(Number(line.receivedQty)||0)):0; if(!line || Number(row.qty)>remaining) return showToast('إحدى كميات الفاتورة تتجاوز المتبقي في طلب الشراء.'); }
+        if(!po || po.status==='cancelled' || String(po.supplier).trim()!==String(supplier).trim()) return showToast('طلب الشراء غير متاح أو أن اسم المورد لا يطابق الطلب.');
+        // اجمع الكمية حسب الدواء قبل المقارنة؛ تقسيم الدواء على أكثر من سطر
+        // يجب ألا يسمح بتجاوز إجمالي الكمية المتبقية في أمر الشراء.
+        const requestedByMed = new Map();
+        purchaseInvoiceRows.forEach(row => {
+          const id=String(row.medId);
+          requestedByMed.set(id,(requestedByMed.get(id)||0)+(Number(row.qty)||0));
+        });
+        for(const [medId,requestedQty] of requestedByMed){
+          const line=(po.items||[]).find(x=>String(x.medId)===medId);
+          const remaining=line?Math.max(0,(Number(line.orderedQty)||0)-(Number(line.receivedQty)||0)):0;
+          if(!line || requestedQty>remaining) return showToast('إجمالي كمية أحد الأدوية في الفاتورة يتجاوز المتبقي من طلب الشراء. راجع الكميات قبل الحفظ.');
+        }
       }
+      // لا نقبل تاريخ صلاحية أسبق من تاريخ فاتورة الشراء؛ فهذا يعني استلام دفعة منتهية.
+      if (purchaseInvoiceRows.some(r=>r.expiry && r.expiry < invoiceDate)) return showToast('تاريخ صلاحية إحدى الدفعات أسبق من تاريخ الفاتورة؛ لا يمكن استلام دفعة منتهية الصلاحية.');
+      // تحقق مسبق من وجود جميع الأدوية قبل بدء أي تعديل على المخزون أو الفواتير.
+      if (purchaseInvoiceRows.some(r=>!medicines.some(m=>String(m.id)===String(r.medId)))) return showToast('تعذر العثور على أحد الأدوية المختارة؛ لم يتم حفظ أي تغيير.');
       if (invoiceNo && receipts.some(r=>String(r.supplier||'').trim()===supplier && String(r.invoiceNo||'').trim()===invoiceNo)) return showToast('رقم الفاتورة مسجل مسبقاً لهذا المورد.');
       const invoiceId = crypto.randomUUID ? crypto.randomUUID() : 'purchase_invoice_'+Date.now()+'_'+Math.random().toString(36).slice(2,8);
       const date = new Date(invoiceDate+'T12:00:00').toISOString();
@@ -2159,7 +2174,12 @@ input,select,textarea{border-radius:14px;border:1px solid #E3DCC9;background:#FF
         if (pendingPurchaseOrderReceipt) {
           const order=purchaseOrders.find(o=>String(o.id)===String(pendingPurchaseOrderReceipt.orderId));
           if (order) {
-            createdReceipts.forEach(receipt=>{ const item=(order.items||[]).find(x=>String(x.medId)===String(receipt.medId)); if(item) item.receivedQty=Math.min(Number(item.orderedQty)||0,(Number(item.receivedQty)||0)+(Number(receipt.qty)||0)); });
+            const receivedByMed = new Map();
+            createdReceipts.forEach(receipt=>receivedByMed.set(String(receipt.medId),(receivedByMed.get(String(receipt.medId))||0)+(Number(receipt.qty)||0)));
+            receivedByMed.forEach((qty,medId)=>{
+              const item=(order.items||[]).find(x=>String(x.medId)===medId);
+              if(item) item.receivedQty=(Number(item.receivedQty)||0)+qty;
+            });
             order.status=orderRemaining(order)===0?'received':'partial'; order.updatedAt=new Date().toISOString(); savePurchaseOrders();
           }
           pendingPurchaseOrderReceipt=null; renderPurchasing();
@@ -3039,7 +3059,7 @@ input,select,textarea{border-radius:14px;border:1px solid #E3DCC9;background:#FF
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
 import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
-import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, collection, doc, getDoc, getDocFromServer, getDocs, onSnapshot, writeBatch, setDoc, updateDoc, deleteDoc, serverTimestamp, Timestamp, increment } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, collection, doc, getDoc, getDocs, onSnapshot, writeBatch, setDoc, updateDoc, deleteDoc, serverTimestamp, Timestamp, increment } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 
 const app = initializeApp({
   apiKey: "AIzaSyBJlsPvnICfR7Dh9UnnRGsoP6boCdpJp20",
@@ -3071,8 +3091,7 @@ const K = {
 };
 const kinds = Object.keys(K);
 const cloud = {}, ready = {};
-let unsubs = [], gateTimer = null, catalogUnsub = null, profileUnsub = null, membershipCheckTimer = null;
-let membershipRevocationInProgress = false;
+let unsubs = [], gateTimer = null, catalogUnsub = null, profileUnsub = null;
 let authCheckId = 0, authGateNotice = '';
 let sharedDrugCatalog = [];
 let catalogReady = false;
@@ -3087,7 +3106,6 @@ function clearWorkspaceSession() {
   unsubs = [];
   if (catalogUnsub) { try { catalogUnsub(); } catch (e) {} catalogUnsub = null; }
   if (profileUnsub) { try { profileUnsub(); } catch (e) {} profileUnsub = null; }
-  if (membershipCheckTimer) { clearInterval(membershipCheckTimer); membershipCheckTimer = null; }
   if (gateTimer) { clearTimeout(gateTimer); gateTimer = null; }
   activePharmacyId = null;
   activePharmacyName = '';
@@ -3674,7 +3692,6 @@ window.createPlatformPharmacy = async function () {
 
 onAuthStateChanged(auth, async u => {
   const sessionId = ++authCheckId;
-  membershipRevocationInProgress = false;
   clearWorkspaceSession();
   $('logoutBtn').style.display = u ? '' : 'none';
   $('authGate').style.display = 'flex';
@@ -3691,49 +3708,37 @@ onAuthStateChanged(auth, async u => {
     if (sessionId !== authCheckId || auth.currentUser?.uid !== u.uid) return;
     await verifyPlatformAdmin(u);
     if (sessionId !== authCheckId || auth.currentUser?.uid !== u.uid) return;
-    // Verify membership continuously before starting tenant data synchronization.
-    // The realtime listener is primary; a server-only periodic check is a safety net.
-    const revokeMembershipSession = message => {
-      if (sessionId !== authCheckId || membershipRevocationInProgress) return;
-      membershipRevocationInProgress = true;
-      authGateNotice = message || 'تم إيقاف الحساب أو تغيير عضويته. تم إنهاء الجلسة لحماية بيانات الصيدلية.';
-      $('authGate').style.display = 'flex';
-      $('gateForm').style.display = 'none';
-      $('gateMsg').textContent = 'تغيّرت حالة العضوية. جارٍ تسجيل الخروج…';
-      clearWorkspaceSession();
-      signOut(auth).catch(() => {
-        $('gateMsg').textContent = 'تغيّرت حالة العضوية، لكن تعذر إنهاء جلسة Firebase تلقائياً. أعد المحاولة أو سجّل الخروج يدوياً.';
-      });
-    };
-    const checkMembershipSnapshot = snap => {
-      if (sessionId !== authCheckId || auth.currentUser?.uid !== u.uid) return;
+    startSync();
+    // Keep the membership document under observation so an administrator's later deactivation
+    // also closes an already-open session, not only the next login attempt.
+    profileUnsub = onSnapshot(doc(db, 'users', u.uid), snap => {
+      if (sessionId !== authCheckId) return;
       const liveProfile = snap.exists() ? snap.data() : null;
       const stillAuthorized = liveProfile && liveProfile.active === true
         && String(liveProfile.pharmacyId || '') === activePharmacyId
         && liveProfile.role === currentRole;
-      if (!stillAuthorized) revokeMembershipSession();
-    };
-    profileUnsub = onSnapshot(doc(db, 'users', u.uid), checkMembershipSnapshot, e => {
+      if (stillAuthorized) return;
+      authGateNotice = 'تم إيقاف الحساب أو تغيير عضويته. تم إنهاء الجلسة لحماية بيانات الصيدلية.';
+      clearWorkspaceSession();
+      $('authGate').style.display = 'flex';
+      $('gateForm').style.display = 'none';
+      $('gateMsg').textContent = 'تغيّرت حالة العضوية. جارٍ تسجيل الخروج…';
+      signOut(auth).catch(() => {
+        $('gateMsg').textContent = 'تغيّرت حالة العضوية، لكن تعذر إنهاء جلسة Firebase تلقائياً. أعد المحاولة أو سجّل الخروج يدوياً.';
+      });
+    }, e => {
       if (sessionId !== authCheckId) return;
-      // Do not silently ignore listener failures. Keep the backup check active.
-      $('connectionStatus').textContent = 'تعذر تحديث مراقبة العضوية لحظياً؛ جارٍ التحقق الاحتياطي من الخادم.';
       if (e.code === 'permission-denied') {
-        revokeMembershipSession('تعذر التحقق من عضوية الحساب. تم إنهاء الجلسة احتياطياً لحماية البيانات.');
+        authGateNotice = 'تعذر التحقق المستمر من عضوية الحساب. تم إنهاء الجلسة احتياطياً.';
+        clearWorkspaceSession();
+        $('authGate').style.display = 'flex';
+        $('gateForm').style.display = 'none';
+        $('gateMsg').textContent = 'تعذر التحقق من العضوية. جارٍ تسجيل الخروج…';
+        signOut(auth).catch(() => {
+          $('gateMsg').textContent = 'تعذر التحقق من العضوية وإنهاء الجلسة تلقائياً. أعد المحاولة أو سجّل الخروج يدوياً.';
+        });
       }
     });
-    membershipCheckTimer = setInterval(async () => {
-      if (sessionId !== authCheckId || auth.currentUser?.uid !== u.uid || membershipRevocationInProgress) return;
-      try {
-        const liveSnap = await getDocFromServer(doc(db, 'users', u.uid));
-        if (sessionId !== authCheckId || auth.currentUser?.uid !== u.uid) return;
-        checkMembershipSnapshot(liveSnap);
-      } catch (e) {
-        if (sessionId === authCheckId && $('connectionStatus')) {
-          $('connectionStatus').textContent = 'تعذر إجراء التحقق الاحتياطي من العضوية: ' + (e.code || 'خطأ اتصال');
-        }
-      }
-    }, 15000);
-    startSync();
     catalogUnsub = onSnapshot(collection(db, 'drug_catalog'), snap => {
       if (sessionId !== authCheckId) return;
       sharedDrugCatalog = snap.docs.map(d => ({id:d.id, ...d.data()}));
