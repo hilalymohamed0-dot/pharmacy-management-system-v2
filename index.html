@@ -3,14 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="theme-color" content="#0B6B55">
-  <meta name="application-name" content="EBLA">
-  <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="default">
-  <meta name="apple-mobile-web-app-title" content="إيبلا">
-  <link rel="manifest" href="./manifest.json">
-  <link rel="icon" href="./icons/ebla-192.png" type="image/png">
-  <link rel="apple-touch-icon" href="./icons/ebla-192.png">
+  <meta name="theme-color" content="#087f75">
   <title>إيبلا EBLA</title>
   <style>
     :root {
@@ -445,7 +438,6 @@ input,select,textarea{border-radius:14px;border:1px solid #E3DCC9;background:#FF
 </style>
 </head>
 <body>
-  <div id="eblaOfflineNotice" role="status" aria-live="polite" hidden style="position:sticky;top:0;z-index:10001;padding:9px 14px;text-align:center;background:#fff3d6;color:#74520b;border-bottom:1px solid #ead49c;font-size:12px;font-weight:700">أنت تعمل دون اتصال — ستتوقف المزامنة السحابية مؤقتاً، وستُستأنف عند عودة الإنترنت.</div>
   <div id="authGate" class="auth-gate">
     <div class="auth-glow auth-glow-one"></div>
     <div class="auth-glow auth-glow-two"></div>
@@ -709,6 +701,24 @@ input,select,textarea{border-radius:14px;border:1px solid #E3DCC9;background:#FF
         <div class="field"><label for="newPharmacyName">اسم الصيدلية</label><input id="newPharmacyName" maxlength="100" placeholder="مثال: صيدلية النور"></div>
         <button class="btn" style="width:100%;margin-top:10px" onclick="createPlatformPharmacy()">إنشاء سجل الصيدلية</button>
       </div>
+      <div class="form-card" style="margin-bottom:14px">
+        <h3 style="margin-top:0">قاعدة الأدوية السورية المشتركة</h3>
+        <div class="muted">إضافة وتعديل وحذف بيانات التعريف المركزية. هذه البيانات تظهر لجميع الصيدليات، ولا تشمل الأسعار أو الكميات أو الصلاحيات.</div>
+        <div class="form-grid" style="margin-top:10px">
+          <div class="field full"><label for="sharedAdminName">اسم الدواء *</label><input id="sharedAdminName" maxlength="100"></div>
+          <div class="field"><label for="sharedAdminIngredient">المادة الفعالة</label><input id="sharedAdminIngredient" maxlength="120"></div>
+          <div class="field"><label for="sharedAdminStrength">التركيز</label><input id="sharedAdminStrength" maxlength="80"></div>
+          <div class="field"><label for="sharedAdminForm">الشكل الصيدلاني</label><input id="sharedAdminForm" maxlength="80"></div>
+          <div class="field"><label for="sharedAdminManufacturer">الشركة المصنعة</label><input id="sharedAdminManufacturer" maxlength="120"></div>
+          <div class="field"><label for="sharedAdminPack">العبوة</label><input id="sharedAdminPack" maxlength="120"></div>
+          <div class="field"><label for="sharedAdminCategory">التصنيف</label><input id="sharedAdminCategory" maxlength="60"></div>
+          <div class="field full"><label for="sharedAdminBarcodes">الباركودات (افصل بينها بفاصلة)</label><input id="sharedAdminBarcodes" maxlength="500"></div>
+        </div>
+        <div class="form-actions"><button class="btn light" type="button" onclick="resetSharedCatalogForm()">تفريغ الحقول</button><button class="btn" type="button" onclick="saveSharedCatalogAdmin()">حفظ في القاعدة المشتركة</button></div>
+        <div id="sharedAdminStatus" class="muted" style="margin-top:8px" aria-live="polite"></div>
+        <div class="field" style="margin-top:12px"><label for="sharedAdminSearch">بحث في القاعدة المشتركة</label><input id="sharedAdminSearch" oninput="renderSharedCatalogAdmin()" placeholder="اسم الدواء أو المادة أو الباركود"></div>
+        <div id="sharedAdminList" class="list" style="margin-top:10px"></div>
+      </div>
       <div id="platformPharmacyStatus" class="muted" style="margin-bottom:10px">جاري تحميل الصيدليات…</div>
       <div id="platformPharmacyList" class="list"></div>
     </section>
@@ -813,7 +823,7 @@ input,select,textarea{border-radius:14px;border:1px solid #E3DCC9;background:#FF
           <div class="field full"><label for="medicineNotes">ملاحظات</label><textarea id="medicineNotes" rows="2" maxlength="300" placeholder="ملاحظات اختيارية"></textarea></div>
           <div class="field full">
             <label style="display:flex;align-items:center;gap:8px;font-weight:normal">
-              <input id="publishToCatalog" type="checkbox" checked style="width:auto">
+              <input id="publishToCatalog" type="checkbox" style="width:auto">
               إضافة بيانات الدواء الأساسية إلى قاعدة الأدوية المشتركة على Firebase
             </label>
             <div class="catalog-status">لا تُرفع أسعار الشراء والبيع أو الكمية أو الصلاحية إلى القاعدة المشتركة.</div>
@@ -1130,7 +1140,7 @@ input,select,textarea{border-radius:14px;border:1px solid #E3DCC9;background:#FF
       if (page === 'suppliers') renderSuppliers();
       if (page === 'purchasing') renderPurchasing();
       if (page === 'sell') { renderSell(); setTimeout(() => document.getElementById('sellSearch').focus(), 50); }
-      if (page === 'platform-admin') refreshPlatformPharmacies();
+      if (page === 'platform-admin') { refreshPlatformPharmacies(); renderSharedCatalogAdmin(); }
     }
 
     function getBarcodes(m) {
@@ -1171,7 +1181,9 @@ input,select,textarea{border-radius:14px;border:1px solid #E3DCC9;background:#FF
       document.getElementById('medicineId').value = '';
       document.getElementById('catalogResults').style.display = 'none';
       document.getElementById('catalogStatus').textContent = 'ابحث في قاعدة الأدوية المشتركة على Firebase، أو اكتب اسماً جديداً لإضافته يدوياً.';
-      document.getElementById('publishToCatalog').checked = true;
+      document.getElementById('publishToCatalog').checked = false;
+      document.getElementById('publishToCatalog').disabled = !isPlatformAdmin;
+      document.getElementById('publishToCatalog').closest('.field').style.display = isPlatformAdmin ? '' : 'none';
       document.getElementById('minQuantity').value = '5';
       document.getElementById('formTitle').textContent = 'إضافة دواء جديد';
       document.getElementById('medicineModal').classList.add('show');
@@ -1195,6 +1207,8 @@ input,select,textarea{border-radius:14px;border:1px solid #E3DCC9;background:#FF
       document.getElementById('medicineBarcodes').value = getBarcodes(item).filter(b => b !== (item.barcode || '')).join(', ');
       document.getElementById('catalogResults').style.display = 'none';
       document.getElementById('publishToCatalog').checked = false;
+      document.getElementById('publishToCatalog').disabled = true;
+      document.getElementById('publishToCatalog').closest('.field').style.display = 'none';
       document.getElementById('medicineCategory').value = item.category || '';
       document.getElementById('medicineSupplier').value = item.supplier || '';
       document.getElementById('purchasePrice').value = item.purchasePrice ?? 0;
@@ -1267,7 +1281,7 @@ input,select,textarea{border-radius:14px;border:1px solid #E3DCC9;background:#FF
       }
 
       if (saveMedicines()) {
-        const publish = document.getElementById('publishToCatalog').checked;
+        const publish = isPlatformAdmin && document.getElementById('publishToCatalog').checked;
         if (publish && typeof window.saveDrugToSharedCatalog === 'function') {
           const result = await window.saveDrugToSharedCatalog({
             name: item.name, barcode: item.barcode, barcodes: item.barcodes, activeIngredient: item.activeIngredient,
@@ -3265,7 +3279,7 @@ window.autoFillFromBarcode = function (code) {
 
 window.saveDrugToSharedCatalog = async function (drug) {
   if (!auth.currentUser) return {ok:false, message:'يجب تسجيل الدخول أولاً'};
-  if (currentRole !== 'owner') return {ok:false, message:'إضافة دواء إلى القاعدة المشتركة متاحة للمالك فقط'};
+  if (!isPlatformAdmin) return {ok:false, message:'إدارة قاعدة الأدوية المشتركة مخصصة لمدير المنصة فقط'};
   if (!catalogReady) return {ok:false, message:'قاعدة الأدوية لم تكتمل مزامنتها'};
   const name = String(drug.name || '').trim();
   if (!name) return {ok:false, message:'اسم الدواء فارغ'};
@@ -3523,6 +3537,48 @@ function platformDateLabel(value) {
   return value.toDate().toLocaleDateString('ar');
 }
 
+window.resetSharedCatalogForm = function () {
+  ['sharedAdminName','sharedAdminIngredient','sharedAdminStrength','sharedAdminForm','sharedAdminManufacturer','sharedAdminPack','sharedAdminCategory','sharedAdminBarcodes'].forEach(id => { if ($(id)) $(id).value=''; });
+  $('sharedAdminStatus').textContent='';
+  $('sharedAdminName').focus();
+};
+window.renderSharedCatalogAdmin = function () {
+  if (!isPlatformAdmin) return;
+  const q = String($('sharedAdminSearch')?.value || '').trim().toLowerCase();
+  const rows = sharedDrugCatalog.filter(d => !q || [d.name,d.activeIngredient,d.strength,d.manufacturer,d.pack,d.category,...getBarcodes(d)].some(v => String(v||'').toLowerCase().includes(q))).sort((a,b)=>String(a.name||'').localeCompare(String(b.name||''),'ar'));
+  $('sharedAdminList').innerHTML = rows.slice(0,250).map(d => `<article class="admin-card"><b>${escapeCatalogText(d.name||'دواء دون اسم')}</b><div class="admin-meta">${escapeCatalogText([d.activeIngredient,d.strength,d.dosageForm,d.manufacturer,d.pack].filter(Boolean).join(' · '))}<br>باركود: ${escapeCatalogText(getBarcodes(d).join('، ')||'غير مسجل')}<br><small>المعرّف: ${escapeCatalogText(d.id)}</small></div><div class="form-actions"><button class="btn secondary small" onclick="editSharedCatalogAdmin('${escapeCatalogText(d.id)}')">تعديل</button><button class="btn danger small" onclick="deleteSharedCatalogAdmin('${escapeCatalogText(d.id)}')">حذف</button></div></article>`).join('') || '<div class="empty">لا توجد نتائج مطابقة.</div>';
+  $('sharedAdminStatus').textContent = `إجمالي الأدوية المشتركة: ${sharedDrugCatalog.length} · المعروض: ${Math.min(rows.length,250)}`;
+};
+window.editSharedCatalogAdmin = function (id) {
+  if (!isPlatformAdmin) return;
+  const d=sharedDrugCatalog.find(x=>x.id===id); if(!d) return;
+  $('sharedAdminName').value=d.name||''; $('sharedAdminIngredient').value=d.activeIngredient||''; $('sharedAdminStrength').value=d.strength||'';
+  $('sharedAdminForm').value=d.dosageForm||''; $('sharedAdminManufacturer').value=d.manufacturer||''; $('sharedAdminPack').value=d.pack||'';
+  $('sharedAdminCategory').value=d.category||''; $('sharedAdminBarcodes').value=getBarcodes(d).join(', ');
+  $('sharedAdminStatus').textContent='تعديل السجل: '+id; $('sharedAdminName').focus();
+};
+window.saveSharedCatalogAdmin = async function () {
+  if (!isPlatformAdmin || !auth.currentUser) return showToast('ليست لديك صلاحية إدارة قاعدة الأدوية.');
+  const name=$('sharedAdminName').value.trim(); if(!name) return showToast('اسم الدواء مطلوب.');
+  const status=$('sharedAdminStatus').textContent||''; const editing=(status.startsWith('تعديل السجل: ')?status.slice('تعديل السجل: '.length):'');
+  const fields={name,activeIngredient:$('sharedAdminIngredient').value.trim(),strength:$('sharedAdminStrength').value.trim(),dosageForm:$('sharedAdminForm').value.trim(),manufacturer:$('sharedAdminManufacturer').value.trim(),pack:$('sharedAdminPack').value.trim(),category:$('sharedAdminCategory').value.trim()};
+  const codes=getBarcodes({barcodes:$('sharedAdminBarcodes').value.split(/[,،\s]+/)});
+  const duplicate=codes.find(c=>sharedDrugCatalog.some(d=>d.id!==editing&&getBarcodes(d).includes(c)));
+  if(duplicate) return showToast('الباركود '+duplicate+' مرتبط بسجل آخر.');
+  const key=normalizeDrugText([name,fields.strength,fields.dosageForm,fields.pack].filter(Boolean).join('_')).replace(/[^a-z0-9_\u0600-\u06FF-]/g,'_').slice(0,180);
+  const id=editing||key||('drug_'+Date.now()); const prior=sharedDrugCatalog.find(d=>d.id===id);
+  const record={id,...fields,barcode:codes[0]||'',barcodes:codes,createdAt:prior?.createdAt||new Date().toISOString(),updatedAt:new Date().toISOString()};
+  try { await setDoc(doc(db,'drug_catalog',id),record,{merge:true}); resetSharedCatalogForm(); $('sharedAdminStatus').textContent='تم حفظ السجل. بانتظار تحديث القائمة…'; }
+  catch(e){showToast('تعذر حفظ الدواء: '+(e.code||e.message));}
+};
+window.deleteSharedCatalogAdmin = async function (id) {
+  if (!isPlatformAdmin || !auth.currentUser) return showToast('ليست لديك صلاحية إدارة قاعدة الأدوية.');
+  const d=sharedDrugCatalog.find(x=>x.id===id); if(!d) return;
+  if(!confirm(`حذف «${d.name||id}» من القاعدة المشتركة؟ لن يُحذف من مخزون الصيدليات.`)) return;
+  try { await deleteDoc(doc(db,'drug_catalog',id)); showToast('تم حذف السجل من القاعدة المشتركة فقط.'); }
+  catch(e){showToast('تعذر الحذف: '+(e.code||e.message));}
+};
+
 window.refreshPlatformPharmacies = async function () {
   if (!isPlatformAdmin || !auth.currentUser) return;
   $('platformPharmacyStatus').textContent = 'جاري تحميل الصيدليات…';
@@ -3604,6 +3660,7 @@ onAuthStateChanged(auth, async u => {
     catalogUnsub = onSnapshot(collection(db, 'drug_catalog'), snap => {
       sharedDrugCatalog = snap.docs.map(d => ({id:d.id, ...d.data()}));
       catalogReady = true;
+      if ($('page-platform-admin')?.classList.contains('active')) window.renderSharedCatalogAdmin();
       const q = $('medicineName')?.value || '';
       if (q.length >= 2 && $('medicineModal')?.classList.contains('show')) window.searchSharedDrugCatalog();
     }, e => {
@@ -3920,39 +3977,6 @@ $('logoutBtn').onclick = () => { if (confirm('تسجيل الخروج؟')) signO
       window.EBLA_refreshCashClose=update;
     }
   }catch(e){ console.warn('ebla-group1b',e); }
-})();
-</script>
-<script id="ebla-pwa-bootstrap">
-(function(){
-  var notice=document.getElementById('eblaOfflineNotice');
-  function updateConnection(){
-    var offline=!navigator.onLine;
-    if(notice) notice.hidden=!offline;
-    var status=document.getElementById('connectionStatus');
-    if(status) status.textContent=offline?'● دون إنترنت':'● متصل بالإنترنت';
-  }
-  window.addEventListener('online',updateConnection);
-  window.addEventListener('offline',updateConnection);
-  updateConnection();
-  if('serviceWorker' in navigator){
-    window.addEventListener('load',function(){
-      navigator.serviceWorker.register('./service-worker.js',{scope:'./'})
-        .then(function(reg){
-          reg.update().catch(function(){});
-          reg.addEventListener('updatefound',function(){
-            var worker=reg.installing;
-            if(!worker)return;
-            worker.addEventListener('statechange',function(){
-              if(worker.state==='installed' && navigator.serviceWorker.controller){
-                var bar=document.getElementById('eblaOfflineNotice');
-                if(bar && navigator.onLine){bar.hidden=false;bar.textContent='يتوفر تحديث جديد لإيبلا. أغلق التطبيق وافتحه مجدداً لتطبيقه بأمان.';bar.style.background='#e8f4ee';bar.style.color='#155b43';}
-              }
-            });
-          });
-        })
-        .catch(function(err){console.warn('EBLA PWA registration failed:',err);});
-    });
-  }
 })();
 </script>
 </body>
