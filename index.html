@@ -3,7 +3,14 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="theme-color" content="#087f75">
+  <meta name="theme-color" content="#0B6B55">
+  <meta name="application-name" content="EBLA">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="إيبلا">
+  <link rel="manifest" href="./manifest.json">
+  <link rel="icon" href="./icons/ebla-192.png" type="image/png">
+  <link rel="apple-touch-icon" href="./icons/ebla-192.png">
   <title>إيبلا EBLA</title>
   <style>
     :root {
@@ -438,6 +445,7 @@ input,select,textarea{border-radius:14px;border:1px solid #E3DCC9;background:#FF
 </style>
 </head>
 <body>
+  <div id="eblaOfflineNotice" role="status" aria-live="polite" hidden style="position:sticky;top:0;z-index:10001;padding:9px 14px;text-align:center;background:#fff3d6;color:#74520b;border-bottom:1px solid #ead49c;font-size:12px;font-weight:700">أنت تعمل دون اتصال — ستتوقف المزامنة السحابية مؤقتاً، وستُستأنف عند عودة الإنترنت.</div>
   <div id="authGate" class="auth-gate">
     <div class="auth-glow auth-glow-one"></div>
     <div class="auth-glow auth-glow-two"></div>
@@ -3912,6 +3920,39 @@ $('logoutBtn').onclick = () => { if (confirm('تسجيل الخروج؟')) signO
       window.EBLA_refreshCashClose=update;
     }
   }catch(e){ console.warn('ebla-group1b',e); }
+})();
+</script>
+<script id="ebla-pwa-bootstrap">
+(function(){
+  var notice=document.getElementById('eblaOfflineNotice');
+  function updateConnection(){
+    var offline=!navigator.onLine;
+    if(notice) notice.hidden=!offline;
+    var status=document.getElementById('connectionStatus');
+    if(status) status.textContent=offline?'● دون إنترنت':'● متصل بالإنترنت';
+  }
+  window.addEventListener('online',updateConnection);
+  window.addEventListener('offline',updateConnection);
+  updateConnection();
+  if('serviceWorker' in navigator){
+    window.addEventListener('load',function(){
+      navigator.serviceWorker.register('./service-worker.js',{scope:'./'})
+        .then(function(reg){
+          reg.update().catch(function(){});
+          reg.addEventListener('updatefound',function(){
+            var worker=reg.installing;
+            if(!worker)return;
+            worker.addEventListener('statechange',function(){
+              if(worker.state==='installed' && navigator.serviceWorker.controller){
+                var bar=document.getElementById('eblaOfflineNotice');
+                if(bar && navigator.onLine){bar.hidden=false;bar.textContent='يتوفر تحديث جديد لإيبلا. أغلق التطبيق وافتحه مجدداً لتطبيقه بأمان.';bar.style.background='#e8f4ee';bar.style.color='#155b43';}
+              }
+            });
+          });
+        })
+        .catch(function(err){console.warn('EBLA PWA registration failed:',err);});
+    });
+  }
 })();
 </script>
 </body>
