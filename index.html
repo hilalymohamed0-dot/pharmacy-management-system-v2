@@ -789,6 +789,7 @@ input,select,textarea{border-radius:14px;border:1px solid #E3DCC9;background:#FF
         <div class="form-grid">
           <div class="field full"><label for="supplierPaymentName">اسم المورد *</label><input id="supplierPaymentName" list="supplierNamesList" required maxlength="100" placeholder="اكتب اسم المورد"></div>
           <datalist id="supplierNamesList"></datalist>
+          <div class="field full"><label for="supplierPaymentInvoice">الفاتورة المراد تسديدها</label><select id="supplierPaymentInvoice"><option value="">دفعة عامة / رصيد مقدم للمورد</option></select><small class="muted" id="supplierPaymentInvoiceDue">يمكن ربط الدفعة بفاتورة مفتوحة أو تسجيلها كرصيد مقدم.</small></div>
           <div class="field full"><label for="supplierPaymentAmount">مبلغ الدفعة (ل.س جديدة) *</label><input id="supplierPaymentAmount" type="number" min="1" step="any" required inputmode="decimal"></div>
           <div class="field full"><label for="supplierPaymentNote">ملاحظات / رقم سند الدفع</label><input id="supplierPaymentNote" maxlength="160" placeholder="اختياري"></div>
         </div>
@@ -2200,7 +2201,8 @@ input,select,textarea{border-radius:14px;border:1px solid #E3DCC9;background:#FF
       if (!supplier || !invoiceDate) return showToast('أدخل اسم المورد وتاريخ الفاتورة.');
       if (!purchaseInvoiceRows.length || purchaseInvoiceRows.some(r=>!r.medId || !Number.isInteger(Number(r.qty)) || Number(r.qty)<=0 || r.cost==='' || !Number.isFinite(Number(r.cost)) || Number(r.cost)<0)) return showToast('تحقق من الدواء والكمية وتكلفة كل صنف.');
       if (!(total>0)) return showToast('إجمالي الفاتورة يجب أن يكون أكبر من صفر.');
-      if (!Number.isFinite(paid) || paid<0 || paid>total+0.000001) return showToast('المبلغ المدفوع يجب أن يكون بين صفر وإجمالي الفاتورة.');
+      if (!Number.isFinite(paid) || paid<0) return showToast('أدخل مبلغاً مدفوعاً صحيحاً لا يقل عن صفر.');
+      if (paid>total+0.000001 && !confirm('المبلغ المدفوع أكبر من إجمالي الفاتورة بمقدار '+money(paid-total)+'. سيتم تسجيل الفرق رصيداً مقدماً لدى المورد، هل تريد المتابعة؟')) return;
       if (pendingPurchaseOrderReceipt) {
         const po=purchaseOrders.find(o=>String(o.id)===String(pendingPurchaseOrderReceipt.orderId));
         if(!po || po.status==='cancelled' || String(po.supplier).trim()!==String(supplier).trim()) return showToast('طلب الشراء غير متاح أو أن اسم المورد لا يطابق الطلب.');
@@ -2310,7 +2312,7 @@ input,select,textarea{border-radius:14px;border:1px solid #E3DCC9;background:#FF
         const grouped = new Map();
         receipts.forEach(r => { const key = String(r.invoiceId || r.id); const item = grouped.get(key) || {id:key,supplier:r.supplier||'غير محدد',invoiceNo:r.invoiceNo||'',date:r.date,total:0,items:0}; item.total += (Number(r.qty)||0)*(Number(r.cost)||0); item.items += 1; grouped.set(key,item); });
         const recentInvoices = [...grouped.values()].sort((a,b)=>new Date(b.date)-new Date(a.date)).slice(0,25);
-        invoiceHistory.innerHTML = recentInvoices.length ? recentInvoices.map(inv=>{ const paid=supplierPayments.filter(p=>String(p.invoiceId||'')===inv.id).reduce((n,p)=>n+(Number(p.amount)||0),0); const due=Math.max(0,inv.total-paid); return `<div class="rep-row"><div><b>${safeText(inv.supplier)}</b><div class="muted">${accountingDateLabel(inv.date)} · ${inv.invoiceNo?'فاتورة '+safeText(inv.invoiceNo):'بدون رقم'} · ${inv.items} صنف</div><small class="muted">مدفوع: ${money(paid)} · متبقٍ: ${money(due)}</small></div><b>${money(inv.total)}</b></div>`; }).join('') : '<div class="muted">لا توجد فواتير مشتريات مسجلة بعد.</div>';
+        invoiceHistory.innerHTML = recentInvoices.length ? recentInvoices.map(inv=>{ const settled=supplierInvoiceBalances(inv.supplier).find(x=>x.id===inv.id); const paid=settled?settled.paid:supplierPayments.filter(p=>String(p.invoiceId||'')===inv.id).reduce((n,p)=>n+(Number(p.amount)||0),0); const due=settled?settled.due:Math.max(0,inv.total-paid); return `<div class="rep-row"><div><b>${safeText(inv.supplier)}</b><div class="muted">${accountingDateLabel(inv.date)} · ${inv.invoiceNo?'فاتورة '+safeText(inv.invoiceNo):'بدون رقم'} · ${inv.items} صنف</div><small class="muted">مدفوع/مخصص: ${money(paid)} · متبقٍ: ${money(due)}</small></div><b>${money(inv.total)}</b></div>`; }).join('') : '<div class="muted">لا توجد فواتير مشتريات مسجلة بعد.</div>';
       }
       const history = document.getElementById('supplierPaymentHistory');
       const recent = [...supplierPayments].sort((a,b) => new Date(b.date)-new Date(a.date)).slice(0,30);
@@ -2319,9 +2321,48 @@ input,select,textarea{border-radius:14px;border:1px solid #E3DCC9;background:#FF
       if (datalist) datalist.innerHTML = names.map(n => `<option value="${safeText(n)}"></option>`).join('');
     }
 
+    function supplierInvoiceBalances(name) {
+      const supplierName=String(name||'').trim();
+      const grouped = new Map();
+      receipts.filter(r => String(r.supplier || '').trim() === supplierName).forEach(r => {
+        const id = String(r.invoiceId || r.id);
+        const row = grouped.get(id) || {id, supplier:r.supplier || supplierName, invoiceNo:r.invoiceNo || '', date:r.date, total:0};
+        row.total += (Number(r.qty)||0) * (Number(r.cost)||0);
+        grouped.set(id,row);
+      });
+      const invoices=[...grouped.values()].sort((a,b)=>new Date(a.date||0)-new Date(b.date||0));
+      let unallocatedCredit=supplierPayments.filter(p=>String(p.supplier||'').trim()===supplierName && !p.invoiceId).reduce((n,p)=>n+(Number(p.amount)||0),0);
+      invoices.forEach(inv=>{
+        const directlyPaid=supplierPayments.filter(p=>String(p.invoiceId||'')===inv.id).reduce((n,p)=>n+(Number(p.amount)||0),0);
+        inv.paid=Math.min(inv.total,directlyPaid);
+        inv.due=Math.max(0,inv.total-inv.paid);
+        unallocatedCredit+=Math.max(0,directlyPaid-inv.total);
+      });
+      // دفعات المورد العامة والزيادات على الفواتير السابقة تُخصص تلقائياً للأقدم استحقاقاً.
+      invoices.forEach(inv=>{
+        const allocation=Math.min(inv.due,unallocatedCredit);
+        inv.paid+=allocation; inv.due=Math.max(0,inv.due-allocation); unallocatedCredit-=allocation;
+      });
+      return invoices;
+    }
+
+    function updateSupplierPaymentInvoiceHint() {
+      const select=document.getElementById('supplierPaymentInvoice');
+      const hint=document.getElementById('supplierPaymentInvoiceDue');
+      if(!select||!hint)return;
+      const chosen=supplierInvoiceBalances(document.getElementById('supplierPaymentName').value.trim()).find(x=>x.id===select.value);
+      hint.textContent=chosen ? 'المتبقي على هذه الفاتورة: '+money(chosen.due)+' · أي مبلغ زائد سيبقى رصيداً مقدماً للمورد.' : 'دفعة عامة: تُسجل كرصد للمورد ويمكن استخدامها لتغطية مستحقاته.';
+    }
+
     function openSupplierPayment(name = '') {
       document.getElementById('supplierPaymentForm').reset();
       document.getElementById('supplierPaymentName').value = name;
+      const select=document.getElementById('supplierPaymentInvoice');
+      if(select){
+        const invoices=supplierInvoiceBalances(name);
+        select.innerHTML='<option value="">دفعة عامة / رصيد مقدم للمورد</option>'+invoices.map(inv=>`<option value="${safeText(inv.id)}">${inv.invoiceNo?'فاتورة '+safeText(inv.invoiceNo):'فاتورة '+String(inv.id).slice(-8)} · متبقٍ ${money(inv.due)}</option>`).join('');
+      }
+      updateSupplierPaymentInvoiceHint();
       document.getElementById('supplierPaymentModal').classList.add('show');
     }
 
@@ -2329,20 +2370,37 @@ input,select,textarea{border-radius:14px;border:1px solid #E3DCC9;background:#FF
       document.getElementById('supplierPaymentModal').classList.remove('show');
     }
 
+    document.getElementById('supplierPaymentName').addEventListener('input',function(){
+      const select=document.getElementById('supplierPaymentInvoice');
+      if(!select)return;
+      const invoices=supplierInvoiceBalances(this.value.trim());
+      select.innerHTML='<option value="">دفعة عامة / رصيد مقدم للمورد</option>'+invoices.map(inv=>`<option value="${safeText(inv.id)}">${inv.invoiceNo?'فاتورة '+safeText(inv.invoiceNo):'فاتورة '+String(inv.id).slice(-8)} · متبقٍ ${money(inv.due)}</option>`).join('');
+      updateSupplierPaymentInvoiceHint();
+    });
+    document.getElementById('supplierPaymentInvoice').addEventListener('change',updateSupplierPaymentInvoiceHint);
+
     document.getElementById('supplierPaymentForm').addEventListener('submit', function(event) {
       event.preventDefault();
+      if (!['owner','manager'].includes(currentRole)) return showToast('تسجيل دفعات الموردين متاح للمالك والمدير فقط.');
       const supplier = document.getElementById('supplierPaymentName').value.trim();
       const amount = Number(document.getElementById('supplierPaymentAmount').value);
       const note = document.getElementById('supplierPaymentNote').value.trim();
+      const invoiceId = document.getElementById('supplierPaymentInvoice').value || '';
       if (!supplier) return showToast('أدخل اسم المورد.');
       if (!Number.isFinite(amount) || amount <= 0) return showToast('أدخل مبلغ دفعة صحيحاً أكبر من صفر.');
-      const payment = { id: crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random(), supplier, amount, note, date: new Date().toISOString() };
+      const invoice = invoiceId ? supplierInvoiceBalances(supplier).find(x=>x.id===invoiceId) : null;
+      if(invoiceId && !invoice) return showToast('الفاتورة المحددة لم تعد مفتوحة أو لا تتبع هذا المورد. حدّث القائمة وحاول مجدداً.');
+      if(invoice && amount>invoice.due+0.000001 && !confirm('الدفعة أكبر من المتبقي على الفاتورة بمقدار '+money(amount-invoice.due)+'. سيتم تسجيل الفرق رصيداً مقدماً لدى المورد. متابعة؟')) return;
+      const payment = { id: crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random(), supplier, amount, note: (invoiceId?'تسديد فاتورة '+(invoice.invoiceNo||String(invoice.id).slice(-8))+(note?' · '+note:''):(note||'دفعة عامة / رصيد مقدم')), date: new Date().toISOString(), ...(invoiceId?{invoiceId}:{}), source:invoiceId?'supplier-invoice-payment':'supplier-advance' };
       supplierPayments.push(payment);
       if (saveSupplierPayments()) {
         postSupplierPaymentAccounting(payment);
         closeSupplierPayment();
         renderSuppliers();
-        showToast('تم تسجيل دفعة المورد بنجاح.');
+        showToast('تم تسجيل دفعة المورد بنجاح'+(invoiceId?' وربطها بالفاتورة.':' كرصد للمورد.') );
+      } else {
+        supplierPayments.pop();
+        showToast('تعذر حفظ الدفعة؛ لم يتم تأكيد تسجيلها.');
       }
     });
 
