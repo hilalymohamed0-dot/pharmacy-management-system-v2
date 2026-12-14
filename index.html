@@ -2041,7 +2041,7 @@ input,select,textarea{border-radius:14px;border:1px solid #E3DCC9;background:#FF
         const seen=new Set();
         for(const row of manualPurchaseOrderRows){const id=String(row.medId);if(seen.has(id)){setManualPurchaseOrderFeedback('لا تكرر الدواء نفسه في أكثر من سطر؛ اجمع الكمية في سطر واحد.');return;}seen.add(id);if(!medicines.some(m=>String(m.id)===id)){setManualPurchaseOrderFeedback('أحد الأدوية لم يعد موجوداً؛ حدّث الصفحة وحاول مجدداً.');return;}}
         const items=manualPurchaseOrderRows.map(r=>{const med=medicines.find(m=>String(m.id)===String(r.medId));return {medId:med.id,name:med.name,orderedQty:Number(r.qty),receivedQty:0,unitCost:r.cost===''?Math.max(0,Number(med.purchasePrice)||0):Number(r.cost)};});
-        const order={id:makePurchaseOrderId(),supplier,status:'open',items,createdAt:new Date().toISOString(),createdBy:auth?.currentUser?.uid||'',note:'أمر شراء يدوي'};
+        const order={id:makePurchaseOrderId(),supplier,status:'open',items,createdAt:new Date().toISOString(),createdBy:window.EBLA_AUTH_UID||'',note:'أمر شراء يدوي'};
         purchaseOrders.unshift(order);
         if(!savePurchaseOrders()){purchaseOrders.shift();setManualPurchaseOrderFeedback('تعذر حفظ أمر الشراء. لم يتم إنشاء الطلب.');return;}
         closeManualPurchaseOrder();
@@ -2059,7 +2059,7 @@ input,select,textarea{border-radius:14px;border:1px solid #E3DCC9;background:#FF
       const plan = getPurchasingPlan();
       const items = plan.rows.filter(x => x.supplier === supplier && x.suggested > 0).map(x => ({medId:x.id,name:x.name,orderedQty:x.suggested,receivedQty:0,unitCost:x.costKnown?x.unitCost:0}));
       if (!items.length) return showToast('لا توجد كميات جديدة مطلوبة لهذا المورد بعد خصم الطلبيات المفتوحة.');
-      const order = {id:makePurchaseOrderId(),supplier:String(supplier||'غير محدد'),status:'open',items,createdAt:new Date().toISOString(),createdBy:auth?.currentUser?.uid||'',note:''};
+      const order = {id:makePurchaseOrderId(),supplier:String(supplier||'غير محدد'),status:'open',items,createdAt:new Date().toISOString(),createdBy:window.EBLA_AUTH_UID||'',note:''};
       purchaseOrders.unshift(order);
       savePurchaseOrders();
       renderPurchasing();
@@ -3151,6 +3151,8 @@ let activePharmacyName = '';
 // ES module lexical variables are not visible to ordinary script blocks.
 Object.defineProperty(window, 'EBLA_ACTIVE_PHARMACY_ID', { configurable: true, get: () => activePharmacyId });
 Object.defineProperty(window, 'EBLA_ACTIVE_PHARMACY_NAME', { configurable: true, get: () => activePharmacyName });
+// Expose the signed-in UID safely to the classic application script.
+Object.defineProperty(window, 'EBLA_AUTH_UID', { configurable: true, get: () => auth.currentUser?.uid || '' });
 let isPlatformAdmin = false;
 const K = {
   medicines:        { key: STORAGE_KEY,           get: () => medicines,        set: v => { medicines = v; } },
