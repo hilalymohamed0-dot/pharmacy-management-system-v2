@@ -3039,7 +3039,7 @@ input,select,textarea{border-radius:14px;border:1px solid #E3DCC9;background:#FF
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
 import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
-import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, collection, doc, getDoc, getDocs, onSnapshot, writeBatch, setDoc, updateDoc, deleteDoc, serverTimestamp, Timestamp, increment } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, collection, doc, getDoc, getDocFromServer, getDocs, onSnapshot, writeBatch, setDoc, updateDoc, deleteDoc, serverTimestamp, Timestamp, increment } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 
 const app = initializeApp({
   apiKey: "AIzaSyBJlsPvnICfR7Dh9UnnRGsoP6boCdpJp20",
@@ -3071,7 +3071,8 @@ const K = {
 };
 const kinds = Object.keys(K);
 const cloud = {}, ready = {};
-let unsubs = [], gateTimer = null, catalogUnsub = null, profileUnsub = null;
+let unsubs = [], gateTimer = null, catalogUnsub = null, profileUnsub = null, membershipCheckTimer = null;
+let membershipRevocationInProgress = false;
 let authCheckId = 0, authGateNotice = '';
 let sharedDrugCatalog = [];
 let catalogReady = false;
@@ -3086,6 +3087,7 @@ function clearWorkspaceSession() {
   unsubs = [];
   if (catalogUnsub) { try { catalogUnsub(); } catch (e) {} catalogUnsub = null; }
   if (profileUnsub) { try { profileUnsub(); } catch (e) {} profileUnsub = null; }
+  if (membershipCheckTimer) { clearInterval(membershipCheckTimer); membershipCheckTimer = null; }
   if (gateTimer) { clearTimeout(gateTimer); gateTimer = null; }
   activePharmacyId = null;
   activePharmacyName = '';
@@ -3672,6 +3674,7 @@ window.createPlatformPharmacy = async function () {
 
 onAuthStateChanged(auth, async u => {
   const sessionId = ++authCheckId;
+  membershipRevocationInProgress = false;
   clearWorkspaceSession();
   $('logoutBtn').style.display = u ? '' : 'none';
   $('authGate').style.display = 'flex';
@@ -3688,37 +3691,49 @@ onAuthStateChanged(auth, async u => {
     if (sessionId !== authCheckId || auth.currentUser?.uid !== u.uid) return;
     await verifyPlatformAdmin(u);
     if (sessionId !== authCheckId || auth.currentUser?.uid !== u.uid) return;
-    startSync();
-    // Keep the membership document under observation so an administrator's later deactivation
-    // also closes an already-open session, not only the next login attempt.
-    profileUnsub = onSnapshot(doc(db, 'users', u.uid), snap => {
-      if (sessionId !== authCheckId) return;
+    // Verify membership continuously before starting tenant data synchronization.
+    // The realtime listener is primary; a server-only periodic check is a safety net.
+    const revokeMembershipSession = message => {
+      if (sessionId !== authCheckId || membershipRevocationInProgress) return;
+      membershipRevocationInProgress = true;
+      authGateNotice = message || 'تم إيقاف الحساب أو تغيير عضويته. تم إنهاء الجلسة لحماية بيانات الصيدلية.';
+      $('authGate').style.display = 'flex';
+      $('gateForm').style.display = 'none';
+      $('gateMsg').textContent = 'تغيّرت حالة العضوية. جارٍ تسجيل الخروج…';
+      clearWorkspaceSession();
+      signOut(auth).catch(() => {
+        $('gateMsg').textContent = 'تغيّرت حالة العضوية، لكن تعذر إنهاء جلسة Firebase تلقائياً. أعد المحاولة أو سجّل الخروج يدوياً.';
+      });
+    };
+    const checkMembershipSnapshot = snap => {
+      if (sessionId !== authCheckId || auth.currentUser?.uid !== u.uid) return;
       const liveProfile = snap.exists() ? snap.data() : null;
       const stillAuthorized = liveProfile && liveProfile.active === true
         && String(liveProfile.pharmacyId || '') === activePharmacyId
         && liveProfile.role === currentRole;
-      if (stillAuthorized) return;
-      authGateNotice = 'تم إيقاف الحساب أو تغيير عضويته. تم إنهاء الجلسة لحماية بيانات الصيدلية.';
-      clearWorkspaceSession();
-      $('authGate').style.display = 'flex';
-      $('gateForm').style.display = 'none';
-      $('gateMsg').textContent = 'تغيّرت حالة العضوية. جارٍ تسجيل الخروج…';
-      signOut(auth).catch(() => {
-        $('gateMsg').textContent = 'تغيّرت حالة العضوية، لكن تعذر إنهاء جلسة Firebase تلقائياً. أعد المحاولة أو سجّل الخروج يدوياً.';
-      });
-    }, e => {
+      if (!stillAuthorized) revokeMembershipSession();
+    };
+    profileUnsub = onSnapshot(doc(db, 'users', u.uid), checkMembershipSnapshot, e => {
       if (sessionId !== authCheckId) return;
+      // Do not silently ignore listener failures. Keep the backup check active.
+      $('connectionStatus').textContent = 'تعذر تحديث مراقبة العضوية لحظياً؛ جارٍ التحقق الاحتياطي من الخادم.';
       if (e.code === 'permission-denied') {
-        authGateNotice = 'تعذر التحقق المستمر من عضوية الحساب. تم إنهاء الجلسة احتياطياً.';
-        clearWorkspaceSession();
-        $('authGate').style.display = 'flex';
-        $('gateForm').style.display = 'none';
-        $('gateMsg').textContent = 'تعذر التحقق من العضوية. جارٍ تسجيل الخروج…';
-        signOut(auth).catch(() => {
-          $('gateMsg').textContent = 'تعذر التحقق من العضوية وإنهاء الجلسة تلقائياً. أعد المحاولة أو سجّل الخروج يدوياً.';
-        });
+        revokeMembershipSession('تعذر التحقق من عضوية الحساب. تم إنهاء الجلسة احتياطياً لحماية البيانات.');
       }
     });
+    membershipCheckTimer = setInterval(async () => {
+      if (sessionId !== authCheckId || auth.currentUser?.uid !== u.uid || membershipRevocationInProgress) return;
+      try {
+        const liveSnap = await getDocFromServer(doc(db, 'users', u.uid));
+        if (sessionId !== authCheckId || auth.currentUser?.uid !== u.uid) return;
+        checkMembershipSnapshot(liveSnap);
+      } catch (e) {
+        if (sessionId === authCheckId && $('connectionStatus')) {
+          $('connectionStatus').textContent = 'تعذر إجراء التحقق الاحتياطي من العضوية: ' + (e.code || 'خطأ اتصال');
+        }
+      }
+    }, 15000);
+    startSync();
     catalogUnsub = onSnapshot(collection(db, 'drug_catalog'), snap => {
       if (sessionId !== authCheckId) return;
       sharedDrugCatalog = snap.docs.map(d => ({id:d.id, ...d.data()}));
