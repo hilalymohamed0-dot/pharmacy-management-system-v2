@@ -312,6 +312,43 @@
     #page-purchasing table th,#page-purchasing table td{padding:9px 7px;border-bottom:1px solid var(--border,#e5e7eb);text-align:right;font-size:12px}
     #page-purchasing table th{color:var(--muted,#687386);white-space:nowrap}
     @media(min-width:700px){#page-purchasing .stats-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
+
+/* ===== EBLA organization update: procurement hub, supplier files, hierarchical ledger ===== */
+.purchase-hub-head{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:16px}
+.purchase-hub-head h2{margin:3px 0 4px;font-size:22px;color:var(--ink)}
+.purchase-eyebrow{display:block;color:var(--gold);font-size:9px;font-weight:800;letter-spacing:1.3px}
+.purchase-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;margin:0 0 15px}
+.purchase-tab{display:flex;flex-direction:column;align-items:flex-start;gap:4px;min-width:0;padding:12px;border:1px solid var(--line);border-radius:14px;background:var(--white,#fff);color:var(--ink);text-align:right;box-shadow:var(--shadow)}
+.purchase-tab>span{display:grid;place-items:center;width:29px;height:29px;border-radius:9px;background:#edf5f1;color:var(--primary);font-size:16px}
+.purchase-tab b{font-size:12px}.purchase-tab small{font-size:9px;color:var(--muted)}
+.purchase-tab.active{border-color:var(--primary);background:linear-gradient(145deg,#f3faf6,#fff);box-shadow:0 0 0 2px #0b6b5515,var(--shadow)}
+.purchase-tab.active>span{background:var(--primary);color:#fff}
+.purchase-tab-panel{min-width:0}.purchase-panel-title{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:2px 0 13px}
+.purchase-panel-title h3{margin:0 0 4px;font-size:16px;color:var(--ink)}.purchase-panel-title p{margin:0;color:var(--muted);font-size:11px;line-height:1.7}
+.purchase-supplier-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.purchase-supplier-card{background:var(--white,#fff);border:1px solid var(--line);border-radius:15px;padding:13px;min-width:0;box-shadow:var(--shadow)}
+.purchase-supplier-top{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;margin-bottom:10px}.purchase-supplier-top b{font-size:13px;overflow-wrap:anywhere}
+.purchase-supplier-metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;padding:9px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.purchase-supplier-metrics span{display:block;color:var(--muted);font-size:9px}.purchase-supplier-metrics b{display:block;font-size:12px;margin-top:3px;overflow-wrap:anywhere}
+.purchase-supplier-card .btn{width:100%;margin-top:10px}
+.supplier-profile-head{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+.supplier-profile-head h3{margin:0 0 4px;font-size:19px;color:var(--ink)}
+.supplier-profile-actions{display:flex;gap:7px;flex-wrap:wrap;margin:12px 0}
+.supplier-profile-section{background:var(--white,#fff);border:1px solid var(--line);border-radius:14px;padding:13px;margin:12px 0;box-shadow:var(--shadow)}
+.supplier-profile-section h4{margin:0 0 9px;font-size:13px;color:var(--ink)}
+.supplier-profile-empty{padding:10px;text-align:center;color:var(--muted);font-size:11px}
+.gl-ledger-card{overflow:hidden}.gl-mark{display:grid;place-items:center;width:38px;height:38px;border-radius:12px;background:#edf5f1;color:var(--primary);font-size:12px;font-weight:900;letter-spacing:1px}
+.gl-period{border:1px solid var(--line);border-radius:12px;background:var(--white,#fff);margin:9px 0;overflow:hidden}
+.gl-period>summary{list-style:none;display:flex;align-items:center;justify-content:space-between;gap:9px;padding:12px;cursor:pointer}
+.gl-period>summary::-webkit-details-marker{display:none}.gl-period>summary:after{content:'＋';color:var(--primary);font-weight:bold;font-size:15px}.gl-period[open]>summary:after{content:'−'}
+.gl-period-main{display:grid;gap:4px;min-width:0}.gl-period-main b{font-size:12px;color:var(--ink)}.gl-period-main small{font-size:9px;color:var(--muted)}
+.gl-period-balances{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;min-width:0}.gl-period-balances span{display:grid;gap:3px;text-align:left;background:#f7faf8;border-radius:8px;padding:6px 8px;min-width:0}.gl-period-balances small{font-size:8px;color:var(--muted)}.gl-period-balances b{font-size:10px;color:var(--ink);overflow-wrap:anywhere}
+.gl-month{margin:7px 8px 7px 16px}.gl-day{margin:6px 8px 6px 14px;background:#fbfcfb}.gl-detail{padding:0 9px 10px}.gl-detail .cash-table-wrap{margin-top:0}.gl-detail-note{font-size:9px;color:var(--muted);margin:0 0 7px}
+.gl-period-year{border-color:#d8e6df}.gl-period-year>summary{background:#f7fbf8}.gl-period-month>summary{background:#fbfcfb}
+[data-theme="dark"] .purchase-tab,[data-theme="dark"] .purchase-supplier-card,[data-theme="dark"] .supplier-profile-section,[data-theme="dark"] .gl-period{background:#16211E;color:var(--ink);border-color:var(--line)}
+[data-theme="dark"] .purchase-tab.active{background:#163A31}[data-theme="dark"] .gl-period-balances span{background:#1d2b27}
+@media(max-width:520px){.purchase-hub-head{align-items:stretch}.purchase-hub-head .actions{width:100%}.purchase-hub-head .actions .btn{flex:1}.purchase-tabs{gap:6px}.purchase-tab{padding:9px 8px}.purchase-tab b{font-size:10px}.purchase-tab small{font-size:8px}.purchase-supplier-grid{grid-template-columns:1fr}.purchase-panel-title{align-items:flex-start;flex-wrap:wrap}.gl-period>summary{align-items:flex-start;flex-direction:column}.gl-period-balances{width:100%}.gl-period-balances span{text-align:right}}
+
 </style>
 <!-- ===== طبقة تصميم إيبلا: إضافة فقط، ولا تغيّر المنطق ===== -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -588,7 +625,7 @@ input,select,textarea{border-radius:14px;border:1px solid #E3DCC9;background:#FF
           <button class="btn primary" type="submit" style="width:100%">حفظ وترحيل القيد</button>
         </form>
         <div class="form-card" style="margin-bottom:12px"><h3 style="margin-top:0">ميزان المراجعة</h3><div id="trialBalance"></div></div>
-        <div class="form-card"><h3 style="margin-top:0">دفتر الأستاذ</h3><div class="field"><label for="generalLedgerAccount">اختر الحساب</label><select id="generalLedgerAccount" onchange="renderGeneralLedger()"></select></div><div id="generalLedgerRows"></div></div>
+        <div class="form-card gl-ledger-card"><div class="purchase-panel-title"><div><h3 style="margin:0">دفتر الأستاذ</h3><p>تصفح الحركة حسب السنة ثم الشهر ثم اليوم، مع الرصيد الافتتاحي والختامي لكل فترة.</p></div><span class="gl-mark">GL</span></div><div class="field"><label for="generalLedgerAccount">اختر الحساب</label><select id="generalLedgerAccount" onchange="renderGeneralLedger()"></select></div><div id="generalLedgerRows"></div></div>
       </div>
     </section>
 
@@ -644,37 +681,52 @@ input,select,textarea{border-radius:14px;border:1px solid #E3DCC9;background:#FF
     </section>
 
     <section class="page" id="page-purchasing">
-      <div class="section-heading"><div><h2>مخطط المشتريات الذكي</h2><div class="muted">اقتراحات مبنية على مبيعات آخر 30 يوماً والمخزون والدفعات</div></div><div class="actions"><button class="btn" onclick="openManualPurchaseOrder()">＋ إنشاء أمر شراء</button><button class="btn secondary small" onclick="renderPurchasing()">↻ تحديث التحليل</button></div></div>
-      <div class="card" style="margin-bottom:14px"><div class="form-grid">
-        <div class="field"><label for="purchaseLeadDays">مهلة التوريد (أيام)</label><input id="purchaseLeadDays" type="number" min="0" max="180" step="1" value="3" oninput="renderPurchasing()"></div>
-        <div class="field"><label for="purchaseCoverDays">مخزون الأمان بعد الوصول (أيام)</label><input id="purchaseCoverDays" type="number" min="0" max="180" step="1" value="7" oninput="renderPurchasing()"></div>
-        <div class="field"><label for="purchaseExpiryDays">اعتبار الدفعة قريبة الانتهاء خلال (أيام)</label><input id="purchaseExpiryDays" type="number" min="1" max="365" step="1" value="90" oninput="renderPurchasing()"></div>
-      </div><div class="notice" style="margin-top:10px">يقدم إيبلا اقتراحات مبنية على الاستهلاك والمخزون. إنشاء الطلب لا يغيّر المخزون أو الحسابات؛ تُسجل الكميات عند الاستلام عبر فاتورة مشتريات.</div></div>
-      <div id="purchaseKpis" class="stats-grid" style="margin-bottom:14px"></div>
-      <div class="card" style="margin-bottom:14px"><div class="section-heading"><div><h3 style="font-size:16px">ملخص الاقتراحات</h3><div class="muted">تُجمع الأصناف حسب المورد المسجل وتُخصم الطلبيات المفتوحة</div></div><button class="btn small" onclick="printPurchasePlan()">طباعة الخطة</button></div><div id="purchaseGroups"></div></div><div class="card" style="margin-bottom:14px"><div class="section-heading"><div><h3 style="font-size:16px">طلبات الشراء والمتابعة</h3><div class="muted">الطلبات المحفوظة والاستلام الكامل أو الجزئي</div></div><span class="tag" id="purchaseOrderCount">0 طلب</span></div><div id="purchaseOrdersList"></div></div>
-      <div class="card"><h3 style="font-size:16px;margin-bottom:8px">كيف حُسبت الكمية؟</h3><p class="muted">متوسط الاستهلاك اليومي = كمية المبيعات خلال آخر 30 يوماً ÷ 30. الكمية المقترحة = الطلب المتوقع خلال مهلة التوريد + مدة مخزون الأمان − المخزون القابل للاستخدام. تُعرض الدفعات القريبة من الانتهاء للتحذير من التكديس.</p><div id="purchaseDataWarnings" class="muted"></div></div>
+      <div class="purchase-hub-head">
+        <div><span class="purchase-eyebrow">EBLA PROCUREMENT</span><h2>مركز المشتريات</h2><div class="muted">ملفات الموردين وأوامر الشراء والاستلام والتخطيط الذكي في مكان واحد</div></div>
+        <div class="actions"><button class="btn" onclick="openManualPurchaseOrder()">＋ إنشاء أمر شراء</button><button class="btn secondary small" onclick="renderPurchasing()">↻ تحديث</button></div>
+      </div>
+      <div class="purchase-tabs" role="tablist" aria-label="أقسام المشتريات">
+        <button type="button" class="purchase-tab active" data-purchase-tab="suppliers" onclick="setPurchaseTab('suppliers')"><span>🏭</span><b>ملفات الموردين</b><small>الحسابات والملفات</small></button>
+        <button type="button" class="purchase-tab" data-purchase-tab="orders" onclick="setPurchaseTab('orders')"><span>🧾</span><b>أوامر الشراء</b><small>الطلب والاستلام</small></button>
+        <button type="button" class="purchase-tab" data-purchase-tab="smart" onclick="setPurchaseTab('smart')"><span>✨</span><b>المشتريات الذكية</b><small>التخطيط والاقتراحات</small></button>
+      </div>
+      <div class="purchase-tab-panel" id="purchaseTab-suppliers">
+        <div class="purchase-panel-title"><div><h3>ملفات الموردين</h3><p>كل شركة لها ملف واحد يجمع أوامرها وفواتيرها واستلاماتها ومرتجعاتها ودفعاتها.</p></div><button class="btn secondary small" onclick="showPage('suppliers')">كشف حساب الموردين</button></div>
+        <div id="purchaseSupplierSummary" class="stats-grid" style="margin-bottom:12px"></div>
+        <div id="purchaseSupplierFiles" class="purchase-supplier-grid"></div>
+      </div>
+      <div class="purchase-tab-panel" id="purchaseTab-orders" hidden>
+        <div class="purchase-panel-title"><div><h3>أوامر الشراء والمتابعة</h3><p>تابع الكميات المطلوبة والمستلمة والمتبقية لكل مورد.</p></div><span class="tag" id="purchaseOrderCount">0 طلب</span></div>
+        <div class="form-card"><div id="purchaseOrdersList"></div></div>
+      </div>
+      <div class="purchase-tab-panel" id="purchaseTab-smart" hidden>
+        <div class="purchase-panel-title"><div><h3>مخطط المشتريات الذكي</h3><p>اقتراحات مبنية على مبيعات آخر 30 يوماً والمخزون والدفعات المفتوحة.</p></div><button class="btn secondary small" onclick="renderPurchasing()">↻ تحديث التحليل</button></div>
+        <div class="card" style="margin-bottom:14px"><div class="form-grid">
+          <div class="field"><label for="purchaseLeadDays">مهلة التوريد (أيام)</label><input id="purchaseLeadDays" type="number" min="0" max="180" step="1" value="3" oninput="renderPurchasing()"></div>
+          <div class="field"><label for="purchaseCoverDays">مخزون الأمان بعد الوصول (أيام)</label><input id="purchaseCoverDays" type="number" min="0" max="180" step="1" value="7" oninput="renderPurchasing()"></div>
+          <div class="field"><label for="purchaseExpiryDays">اعتبار الدفعة قريبة الانتهاء خلال (أيام)</label><input id="purchaseExpiryDays" type="number" min="1" max="365" step="1" value="90" oninput="renderPurchasing()"></div>
+        </div><div class="notice" style="margin-top:10px">إنشاء الطلب لا يغيّر المخزون أو حساب المورد؛ تُسجل الكميات عند الاستلام الفعلي عبر فاتورة المشتريات.</div></div>
+        <div id="purchaseKpis" class="stats-grid" style="margin-bottom:14px"></div>
+        <div class="card" style="margin-bottom:14px"><div class="section-heading"><div><h3 style="font-size:16px">ملخص الاقتراحات حسب المورد</h3><div class="muted">تُخصم الطلبيات المفتوحة لتجنب تكرار الشراء</div></div><button class="btn small" onclick="printPurchasePlan()">طباعة الخطة</button></div><div id="purchaseGroups"></div></div>
+        <div class="card"><h3 style="font-size:16px;margin-bottom:8px">كيف حُسبت الكمية؟</h3><p class="muted">متوسط الاستهلاك اليومي = كمية المبيعات خلال آخر 30 يوماً ÷ 30. الكمية المقترحة = الطلب المتوقع خلال مهلة التوريد + مدة مخزون الأمان − المخزون القابل للاستخدام. تُعرض الدفعات القريبة من الانتهاء للتحذير من التكديس.</p><div id="purchaseDataWarnings" class="muted"></div></div>
+      </div>
     </section>
 
     <section class="page" id="page-suppliers">
       <div class="section-heading">
-        <div><h2>حسابات الموردين</h2><div class="muted">فواتير المشتريات والمدفوع والمتبقي لكل مورد</div></div>
+        <div><span class="purchase-eyebrow">SUPPLIER ACCOUNTS</span><h2>ملفات الموردين وكشوف الحساب</h2><div class="muted">ملف مستقل لكل شركة، مع المستحقات والدفعات والمرتجعات والرصيد</div></div>
         <div class="actions"><button class="btn" onclick="openPurchaseInvoice()">＋ فاتورة مشتريات</button><button class="btn secondary" onclick="openSupplierPayment()">تسجيل دفعة</button><button class="btn secondary" onclick="openPurchaseReturn()">↩ مرتجع مشتريات</button></div>
       </div>
-      <div class="notice">سجّل فاتورة المورد من هنا مع الأصناف والكميات والتكلفة وطريقة السداد. تُضاف الكميات إلى دفعات المخزون وتُرحّل القيود تلقائياً. ويمكنك تسجيل دفعة مستقلة لاحقاً.</div>
-      <div class="toolbar"><input id="supplierSearch" type="search" placeholder="ابحث عن مورد..." oninput="renderSuppliers()"></div>
-      <div id="supplierSummary" class="stats-grid" style="margin-bottom:12px"></div>
-      <div id="supplierList" class="list"></div>
-      <div class="form-card" style="margin-top:14px">
-        <h3 style="margin-top:0">آخر فواتير المشتريات</h3>
-        <div id="supplierInvoiceHistory"></div>
+      <div class="notice">كل عملية تُسجّل من مصدرها مرة واحدة، ثم تظهر هنا وفي المشتريات ودفتر الأستاذ بحسب ارتباطها. استلام البضاعة لا يعني تسديد المورد.</div>
+      <div id="supplierDirectoryView">
+        <div class="toolbar"><input id="supplierSearch" type="search" placeholder="ابحث عن مورد..." oninput="renderSuppliers()"></div>
+        <div id="supplierSummary" class="stats-grid" style="margin-bottom:12px"></div>
+        <div id="supplierList" class="list"></div>
+        <div class="form-card" style="margin-top:14px"><h3 style="margin-top:0">آخر فواتير المشتريات</h3><div id="supplierInvoiceHistory"></div></div>
+        <div class="form-card" style="margin-top:14px"><h3 style="margin-top:0">سجل مرتجعات المشتريات</h3><div id="supplierReturnHistory"></div></div>
+        <div class="form-card" style="margin-top:14px"><h3 style="margin-top:0">سجل الدفعات</h3><div id="supplierPaymentHistory"></div></div>
       </div>
-      <div class="form-card" style="margin-top:14px">
-        <h3 style="margin-top:0">سجل مرتجعات المشتريات</h3><div id="supplierReturnHistory"></div>
-      </div>
-      <div class="form-card" style="margin-top:14px">
-        <h3 style="margin-top:0">سجل الدفعات</h3>
-        <div id="supplierPaymentHistory"></div>
-      </div>
+      <div id="supplierProfilePanel" style="display:none"></div>
     </section>
 
     <section class="page" id="page-backup">
@@ -2002,6 +2054,35 @@ input,select,textarea{border-radius:14px;border:1px solid #E3DCC9;background:#FF
       });
       return {rows,lead,cover,expiryWindow};
     }
+    let activePurchaseTab = 'suppliers';
+    function setPurchaseTab(tab) {
+      const allowed=['suppliers','orders','smart'];
+      if(!allowed.includes(tab)) return;
+      activePurchaseTab=tab;
+      allowed.forEach(key=>{
+        const panel=document.getElementById('purchaseTab-'+key);
+        const button=document.querySelector(`[data-purchase-tab="${key}"]`);
+        if(panel) panel.hidden=key!==tab;
+        if(button){button.classList.toggle('active',key===tab);button.setAttribute('aria-selected',key===tab?'true':'false');}
+      });
+    }
+    function renderPurchaseSupplierFiles() {
+      const host=document.getElementById('purchaseSupplierFiles');
+      const summary=document.getElementById('purchaseSupplierSummary');
+      if(!host||!summary)return;
+      const names=supplierNames();
+      const dueTotal=names.reduce((n,name)=>n+Math.max(0,supplierPurchases(name)-supplierPaid(name)),0);
+      const openOrders=purchaseOrders.filter(o=>o.status!=='cancelled'&&o.status!=='received');
+      summary.innerHTML=`<div class="stat-card"><span>ملفات الموردين</span><strong>${number(names.length)}</strong></div><div class="stat-card"><span>مستحقات الموردين</span><strong>${money(dueTotal)}</strong></div><div class="stat-card"><span>أوامر شراء قيد المتابعة</span><strong>${number(openOrders.length)}</strong></div>`;
+      host.innerHTML=names.length?names.map(name=>{
+        const gross=receipts.filter(r=>String(r.supplier||'').trim()===name).reduce((n,r)=>n+(Number(r.qty)||0)*(Number(r.cost)||0),0);
+        const netPurchases=supplierPurchases(name),paid=supplierPaid(name),balance=netPurchases-paid;
+        const orderCount=purchaseOrders.filter(o=>String(o.supplier||'').trim()===name&&o.status!=='cancelled').length;
+        const status=balance>0.005?'مستحق للمورد':balance< -0.005?'رصيد لصالح الصيدلية':'مسدد';
+        return `<article class="purchase-supplier-card"><div class="purchase-supplier-top"><b>🏭 ${safeText(name)}</b><span class="tag ${balance>0.005?'expired':'ok'}">${status}</span></div><div class="purchase-supplier-metrics"><div><span>صافي المشتريات</span><b>${money(netPurchases)}</b></div><div><span>المدفوع</span><b>${money(paid)}</b></div><div><span>إجمالي الاستلامات</span><b>${money(gross)}</b></div><div><span>أوامر الشراء</span><b>${number(orderCount)}</b></div></div><button class="btn secondary small" type="button" data-supplier="${safeText(name)}" onclick="openSupplierProfile(this.dataset.supplier)">فتح ملف المورد ←</button></article>`;
+      }).join(''):'<div class="empty" style="grid-column:1/-1">لا توجد ملفات موردين بعد. أنشئ أمر شراء أو سجّل أول فاتورة مشتريات، وسيظهر المورد هنا تلقائياً.</div>';
+    }
+
     function renderPurchasing() {
       const host = document.getElementById('purchaseGroups'); if (!host) return;
       if (!['owner','manager'].includes(currentRole)) {
@@ -2026,6 +2107,7 @@ input,select,textarea{border-radius:14px;border:1px solid #E3DCC9;background:#FF
       if (purchaseOrders.some(o=>o.status!=='cancelled' && o.status!=='received')) warnings.push('تم خصم الكميات المتبقية في طلبات الشراء المفتوحة من الاقتراحات لتجنب تكرار الطلب.');
       document.getElementById('purchaseDataWarnings').innerHTML = warnings.map(x=>`<p style="margin:7px 0">• ${safeText(x)}</p>`).join('');
       renderPurchaseOrders();
+      renderPurchaseSupplierFiles();
     }
     let manualPurchaseOrderRows = [];
     function setManualPurchaseOrderFeedback(message, isError=true) {
@@ -2302,7 +2384,8 @@ input,select,textarea{border-radius:14px;border:1px solid #E3DCC9;background:#FF
         ...receipts.map(r => String(r.supplier || '').trim()),
         ...medicines.map(m => String(m.supplier || '').trim()),
         ...supplierPayments.map(p => String(p.supplier || '').trim()),
-        ...purchaseReturns.map(r => String(r.supplier || '').trim())
+        ...purchaseReturns.map(r => String(r.supplier || '').trim()),
+        ...purchaseOrders.map(o => String(o.supplier || '').trim())
       ].filter(Boolean);
       return [...new Set(names)].sort((a, b) => a.localeCompare(b, 'ar'));
     }
@@ -2340,7 +2423,7 @@ input,select,textarea{border-radius:14px;border:1px solid #E3DCC9;background:#FF
             <div><div class="muted">المدفوع</div><b>${money(paid)}</b></div>
             <div><div class="muted">المتبقي</div><b>${money(balance)}</b></div>
           </div>
-          <button class="btn secondary small" style="margin-top:10px;width:100%" onclick="openSupplierPayment('${safeText(name).replace(/'/g, '&#39;')}')">تسجيل دفعة لهذا المورد</button>
+          <div class="actions" style="margin-top:10px"><button class="btn secondary small" style="flex:1" type="button" data-supplier="${safeText(name)}" onclick="openSupplierProfile(this.dataset.supplier)">فتح الملف</button><button class="btn small" style="flex:1" type="button" data-supplier="${safeText(name)}" onclick="openSupplierPayment(this.dataset.supplier)">تسجيل دفعة</button></div>
         </div>`;
       }).join('') : '<div class="empty">لا توجد حسابات موردين بعد. سجّل استلام بضاعة باسم المورد أو أضف دفعة جديدة.</div>';
       const invoiceHistory = document.getElementById('supplierInvoiceHistory');
@@ -2357,6 +2440,75 @@ input,select,textarea{border-radius:14px;border:1px solid #E3DCC9;background:#FF
       if (history) history.innerHTML = recent.length ? recent.map(p => `<div class="list-row"><div><b>${safeText(p.supplier)}</b><div class="muted">${new Date(p.date).toLocaleString('ar')}</div>${p.note ? `<small class="muted">${safeText(p.note)}</small>` : ''}</div><b>${money(p.amount)}</b></div>`).join('') : '<div class="muted">لا توجد دفعات مسجلة حتى الآن.</div>';
       const datalist = document.getElementById('supplierNamesList');
       if (datalist) datalist.innerHTML = names.map(n => `<option value="${safeText(n)}"></option>`).join('');
+      if(activeSupplierProfile && names.includes(activeSupplierProfile))renderSupplierProfile(activeSupplierProfile);
+    }
+
+    let activeSupplierProfile = '';
+    function openSupplierProfile(name) {
+      const supplier=String(name||'').trim();
+      if(!supplier)return;
+      activeSupplierProfile=supplier;
+      showPage('suppliers');
+      const directory=document.getElementById('supplierDirectoryView');
+      const panel=document.getElementById('supplierProfilePanel');
+      if(directory)directory.style.display='none';
+      if(panel)panel.style.display='block';
+      renderSupplierProfile(supplier);
+    }
+    function closeSupplierProfile() {
+      activeSupplierProfile='';
+      const directory=document.getElementById('supplierDirectoryView');
+      const panel=document.getElementById('supplierProfilePanel');
+      if(directory)directory.style.display='block';
+      if(panel){panel.style.display='none';panel.innerHTML='';}
+      renderSuppliers();
+    }
+    function openSupplierPurchaseOrder(name) {
+      openManualPurchaseOrder();
+      const field=document.getElementById('manualPurchaseSupplier');
+      if(field)field.value=String(name||'');
+    }
+    function openSupplierInvoice(name) {
+      openPurchaseInvoice();
+      const field=document.getElementById('purchaseInvoiceSupplier');
+      if(field)field.value=String(name||'');
+    }
+    function renderSupplierProfile(name) {
+      const host=document.getElementById('supplierProfilePanel');if(!host)return;
+      const supplier=String(name||'').trim();
+      const receiptsFor=receipts.filter(r=>String(r.supplier||'').trim()===supplier).slice().sort((a,b)=>new Date(b.date||0)-new Date(a.date||0));
+      const paymentsFor=supplierPayments.filter(p=>String(p.supplier||'').trim()===supplier).slice().sort((a,b)=>new Date(b.date||0)-new Date(a.date||0));
+      const returnsFor=purchaseReturns.filter(r=>String(r.supplier||'').trim()===supplier).slice().sort((a,b)=>new Date(b.date||0)-new Date(a.date||0));
+      const ordersFor=purchaseOrders.filter(o=>String(o.supplier||'').trim()===supplier).slice().sort((a,b)=>new Date(b.createdAt||0)-new Date(a.createdAt||0));
+      const gross=receiptsFor.reduce((n,r)=>n+(Number(r.qty)||0)*(Number(r.cost)||0),0);
+      const returnsValue=returnsFor.reduce((n,r)=>n+(Number(r.amount)||0),0);
+      const purchasesValue=supplierPurchases(supplier),paidValue=supplierPaid(supplier),balance=purchasesValue-paidValue;
+      const invoiceMap=new Map();
+      receiptsFor.forEach(r=>{const key=String(r.invoiceId||r.id);const row=invoiceMap.get(key)||{id:key,invoiceNo:r.invoiceNo||'',date:r.date,total:0,items:0};row.total+=(Number(r.qty)||0)*(Number(r.cost)||0);row.items++;invoiceMap.set(key,row);});
+      const invoiceRows=[...invoiceMap.values()].sort((a,b)=>new Date(b.date||0)-new Date(a.date||0)).map(inv=>{
+        const credit=returnsFor.filter(r=>String(r.invoiceId||'')===inv.id).reduce((n,r)=>n+(Number(r.amount)||0),0);
+        const adjusted=Math.max(0,inv.total-credit);
+        const settlement=supplierInvoiceBalances(supplier).find(x=>x.id===inv.id);
+        const due=settlement?settlement.due:adjusted;
+        const paid=settlement?settlement.paid:Math.max(0,adjusted-due);
+        return `<div class="rep-row"><div style="min-width:0;flex:1"><b>${inv.invoiceNo?'فاتورة '+safeText(inv.invoiceNo):'فاتورة '+safeText(inv.id.slice(-8))}</b><div class="muted">${accountingDateLabel(inv.date)} · ${number(inv.items)} صنف · بعد المرتجعات ${money(adjusted)}</div><small class="muted">مدفوع ${money(paid)} · متبقٍ ${money(due)}</small></div><b>${money(adjusted)}</b></div>`;
+      }).join('');
+      const orderRows=ordersFor.length?ordersFor.map(o=>{
+        const ordered=(o.items||[]).reduce((n,x)=>n+(Number(x.orderedQty)||0),0),remaining=orderRemaining(o),received=ordered-remaining;
+        const status=o.status==='cancelled'?'ملغي':remaining===0?'مستلم بالكامل':received>0?'استلام جزئي':'بانتظار التوريد';
+        return `<div class="rep-row"><div style="min-width:0;flex:1"><b>طلب شراء #${safeText(String(o.id).slice(-8))}</b><div class="muted">${o.createdAt?new Date(o.createdAt).toLocaleDateString('ar'):''} · ${status}</div><small class="muted">المطلوب ${number(ordered)} · المستلم ${number(received)} · المتبقي ${number(remaining)}</small></div>${o.status!=='cancelled'&&remaining>0?`<button class="btn small" type="button" onclick="openPurchaseOrderReceive('${safeText(o.id)}')">استلام</button>`:`<span class="tag">${status}</span>`}</div>`;
+      }).join(''):'<div class="supplier-profile-empty">لا توجد أوامر شراء لهذا المورد.</div>';
+      const receiptRows=receiptsFor.length?receiptsFor.slice(0,50).map(r=>`<div class="rep-row"><div><b>${safeText(r.name||'صنف غير محدد')} × ${number(r.qty)}</b><div class="muted">${accountingDateLabel(r.date)} · ${r.invoiceNo?'فاتورة '+safeText(r.invoiceNo):'استلام مسجل'}</div><small class="muted">تكلفة الوحدة ${money(r.cost)}</small></div><b>${money((Number(r.qty)||0)*(Number(r.cost)||0))}</b></div>`).join(''):'<div class="supplier-profile-empty">لا توجد استلامات مسجلة.</div>';
+      const returnRows=returnsFor.length?returnsFor.map(r=>`<div class="rep-row"><div><b>${safeText(r.name||'صنف غير محدد')} × ${number(r.qty)}</b><div class="muted">${accountingDateLabel(r.date)} · ${r.settlement==='cash-refund'?'استرداد نقدي':'رصيد لصالح الصيدلية لدى المورد'}</div><small class="muted">${safeText(r.reason||'')}</small></div><b>${money(r.amount)}</b></div>`).join(''):'<div class="supplier-profile-empty">لا توجد مرتجعات مسجلة.</div>';
+      const paymentRows=paymentsFor.length?paymentsFor.map(p=>`<div class="rep-row"><div><b>دفعة مورد</b><div class="muted">${accountingDateLabel(p.date)}${p.invoiceId?' · مرتبطة بفاتورة '+safeText(String(p.invoiceId).slice(-8)):' · دفعة عامة'}</div><small class="muted">${safeText(p.note||'')}</small></div><b>${money(p.amount)}</b></div>`).join(''):'<div class="supplier-profile-empty">لا توجد دفعات مسجلة.</div>';
+      host.innerHTML=`<div class="supplier-profile-head"><div><button class="btn light small" type="button" onclick="closeSupplierProfile()">→ العودة إلى ملفات الموردين</button><h3 style="margin-top:10px">🏭 ${safeText(supplier)}</h3><div class="muted">ملف المورد الموحد · أوامر الشراء والفواتير والاستلامات والمرتجعات والدفعات</div></div><span class="tag ${balance>0.005?'expired':'ok'}">${balance>0.005?'مستحق للمورد':balance< -0.005?'رصيد لصالح الصيدلية':'الحساب مسدد'}</span></div>
+        <div class="stats-grid" style="margin-bottom:12px"><div class="stat-card"><span>إجمالي الاستلامات</span><strong>${money(gross)}</strong></div><div class="stat-card"><span>قيمة المرتجعات</span><strong>${money(returnsValue)}</strong></div><div class="stat-card"><span>الدفعات الصافية</span><strong>${money(paidValue)}</strong></div><div class="stat-card"><span>الرصيد الحالي</span><strong>${money(balance)}</strong></div></div>
+        <div class="supplier-profile-actions"><button class="btn" type="button" data-supplier="${safeText(supplier)}" onclick="openSupplierPurchaseOrder(this.dataset.supplier)">＋ أمر شراء</button><button class="btn secondary" type="button" data-supplier="${safeText(supplier)}" onclick="openSupplierInvoice(this.dataset.supplier)">＋ فاتورة</button><button class="btn secondary" type="button" data-supplier="${safeText(supplier)}" onclick="openSupplierPayment(this.dataset.supplier)">＋ دفعة</button><button class="btn light" type="button" onclick="openPurchaseReturn()">↩ مرتجع</button></div>
+        <div class="supplier-profile-section"><h4>أوامر الشراء (${ordersFor.length})</h4>${orderRows}</div>
+        <div class="supplier-profile-section"><h4>فواتير المورد</h4>${invoiceRows||'<div class="supplier-profile-empty">لا توجد فواتير مسجلة.</div>'}</div>
+        <div class="supplier-profile-section"><h4>استلامات البضاعة (${receiptsFor.length})</h4>${receiptRows}</div>
+        <div class="supplier-profile-section"><h4>المرتجعات (${returnsFor.length})</h4>${returnRows}</div>
+        <div class="supplier-profile-section"><h4>الدفعات (${paymentsFor.length})</h4>${paymentRows}</div>`;
     }
 
     function supplierInvoiceBalances(name) {
@@ -2751,12 +2903,38 @@ input,select,textarea{border-radius:14px;border:1px solid #E3DCC9;background:#FF
       const rows=EBLA_ACCOUNTS.map(a=>{const t=totals[a.code],net=t.debit-t.credit; const d=net>0?net:0,c=net<0?-net:0;td+=d;tc+=c;return `<tr><td>${a.code}</td><td>${a.name}</td><td>${d?journalMoney(d):'—'}</td><td>${c?journalMoney(c):'—'}</td></tr>`;}).join('');
       el.innerHTML=`<div class="cash-table-wrap"><table class="cash-table"><thead><tr><th>الرمز</th><th>الحساب</th><th>مدين</th><th>دائن</th></tr></thead><tbody>${rows}<tr><th colspan="2">الإجمالي</th><th>${journalMoney(td)}</th><th>${journalMoney(tc)}</th></tr></tbody></table></div><div class="notice" style="margin-top:8px">${Math.abs(td-tc)<0.005?'<span style="color:var(--primary)">ميزان المراجعة متوازن.</span>':'<span style="color:var(--danger)">يوجد فرق في الميزان؛ راجع القيود.</span>'} · عدد القيود: ${journalRowsAll().length}</div>`;
     }
+    function generalLedgerBalanceLabel(value){
+      const amount=Number(value)||0;
+      if(Math.abs(amount)<0.005)return '0.00';
+      return (amount>0?'مدين ':'دائن ')+journalMoney(Math.abs(amount));
+    }
+    function generalLedgerDayLabel(key){
+      const d=new Date(key+'T12:00:00');
+      return Number.isNaN(d.getTime())?key:d.toLocaleDateString('ar',{weekday:'long',day:'numeric',month:'long'});
+    }
     function renderGeneralLedger(){
       const select=document.getElementById('generalLedgerAccount'),host=document.getElementById('generalLedgerRows'); if(!select||!host)return;
       if(!select.options.length)select.innerHTML=EBLA_ACCOUNTS.map(a=>`<option value="${a.code}">${a.code} · ${a.name}</option>`).join('');
-      const code=select.value||'101'; let balance=0; const lines=[];
-      journalRowsAll().sort((a,b)=>new Date(a.date)-new Date(b.date)).forEach(j=>j.lines.filter(l=>l.account===code).forEach(l=>{const debit=Number(l.debit)||0,credit=Number(l.credit)||0;balance+=debit-credit;lines.push({date:j.date,description:j.description,debit,credit,balance});}));
-      host.innerHTML=lines.length?`<div class="cash-table-wrap"><table class="cash-table"><thead><tr><th>التاريخ</th><th>البيان</th><th>مدين</th><th>دائن</th><th>الرصيد</th></tr></thead><tbody>${lines.map(l=>`<tr><td>${accountingDateLabel(l.date)}</td><td>${safeText(l.description)}</td><td>${l.debit?journalMoney(l.debit):'—'}</td><td>${l.credit?journalMoney(l.credit):'—'}</td><td>${journalMoney(l.balance)}</td></tr>`).join('')}</tbody></table></div>`:'<div class="empty">لا توجد حركات مرحّلة لهذا الحساب بعد.</div>';
+      const code=select.value||'101';
+      const rows=[];
+      journalRowsAll().slice().sort((a,b)=>new Date(a.date||0)-new Date(b.date||0)).forEach(j=>{
+        const date=new Date(j.date||0);if(!Number.isFinite(date.getTime()))return;
+        (j.lines||[]).filter(l=>String(l.account)===String(code)).forEach(l=>rows.push({date:j.date,description:j.description||j.category||'قيد محاسبي',debit:Number(l.debit)||0,credit:Number(l.credit)||0,source:j.autoGenerated?'آلي مرتبط':'قيد يدوي',id:j.id||''}));
+      });
+      if(!rows.length){host.innerHTML='<div class="empty">لا توجد حركات مرحّلة لهذا الحساب بعد.</div>';return;}
+      const grouped=new Map();let runningBalance=0;
+      rows.forEach(row=>{
+        const d=new Date(row.date),year=String(d.getFullYear()),month=String(d.getMonth()+1).padStart(2,'0'),day=String(d.getDate()).padStart(2,'0'),monthKey=year+'-'+month,dayKey=monthKey+'-'+day;
+        let y=grouped.get(year);if(!y){y={key:year,opening:runningBalance,closing:runningBalance,debit:0,credit:0,months:new Map()};grouped.set(year,y);}
+        let m=y.months.get(monthKey);if(!m){m={key:monthKey,opening:runningBalance,closing:runningBalance,debit:0,credit:0,days:new Map()};y.months.set(monthKey,m);}
+        let da=m.days.get(dayKey);if(!da){da={key:dayKey,opening:runningBalance,closing:runningBalance,debit:0,credit:0,rows:[]};m.days.set(dayKey,da);}
+        row.balanceBefore=runningBalance;runningBalance+=row.debit-row.credit;row.balance=runningBalance;
+        [y,m,da].forEach(group=>{group.debit+=row.debit;group.credit+=row.credit;group.closing=runningBalance;});
+        da.rows.push(row);
+      });
+      const renderBalances=(opening,closing)=>`<span><small>الرصيد الافتتاحي</small><b>${generalLedgerBalanceLabel(opening)}</b></span><span><small>الرصيد الختامي</small><b>${generalLedgerBalanceLabel(closing)}</b></span>`;
+      const renderRows=items=>`<div class="cash-table-wrap"><table class="cash-table"><thead><tr><th>البيان</th><th>مدين</th><th>دائن</th><th>الرصيد بعد الحركة</th></tr></thead><tbody>${items.map(l=>`<tr><td><b>${safeText(l.description)}</b><div class="muted">${l.source}</div></td><td>${l.debit?journalMoney(l.debit):'—'}</td><td>${l.credit?journalMoney(l.credit):'—'}</td><td>${generalLedgerBalanceLabel(l.balance)}</td></tr>`).join('')}</tbody></table></div>`;
+      host.innerHTML=[...grouped.values()].reverse().map(y=>`<details class="gl-period gl-period-year"><summary><span class="gl-period-main"><b>📅 السنة ${safeText(y.key)}</b><small>مدين ${journalMoney(y.debit)} · دائن ${journalMoney(y.credit)}</small></span><span class="gl-period-balances">${renderBalances(y.opening,y.closing)}</span></summary><div class="gl-detail">${[...y.months.values()].reverse().map(m=>{const monthDate=new Date(m.key+'-01T12:00:00'),monthName=monthDate.toLocaleDateString('ar',{month:'long'});return `<details class="gl-period gl-period-month"><summary><span class="gl-period-main"><b>${monthName}</b><small>مدين ${journalMoney(m.debit)} · دائن ${journalMoney(m.credit)}</small></span><span class="gl-period-balances">${renderBalances(m.opening,m.closing)}</span></summary><div class="gl-detail">${[...m.days.values()].reverse().map(d=>`<details class="gl-period gl-period-day"><summary><span class="gl-period-main"><b>${generalLedgerDayLabel(d.key)}</b><small>${number(d.rows.length)} حركة · مدين ${journalMoney(d.debit)} · دائن ${journalMoney(d.credit)}</small></span><span class="gl-period-balances">${renderBalances(d.opening,d.closing)}</span></summary><div class="gl-detail"><p class="gl-detail-note">تفاصيل حركات هذا اليوم مرتبة زمنياً.</p>${renderRows(d.rows)}</div></details>`).join('')}</div></details>`;}).join('')}</div></details>`).join('');
     }
     function renderAdvancedAccounting(){
       if(!['owner','manager'].includes(currentRole))return;
