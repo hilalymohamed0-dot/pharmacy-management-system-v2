@@ -459,6 +459,26 @@ input,select,textarea{border-radius:14px;border:1px solid #E3DCC9;background:#FF
 .e-brand{padding:8px 10px 16px;font-size:21px}
 .e-item{font-size:15px;padding:14px 12px}
 .e-item.active{box-shadow:inset 3px 0 0 var(--gold)}
+/* EBLA navigation and accounting information hierarchy */
+.accounting-jump{display:flex;gap:7px;overflow-x:auto;padding:3px 1px 12px;margin:0 0 14px;scrollbar-width:none;position:sticky;top:8px;z-index:4;background:var(--bg);}
+.accounting-jump::-webkit-scrollbar{display:none}
+.accounting-jump button{flex:0 0 auto;border:1px solid var(--line);background:var(--white);color:var(--muted);border-radius:999px;padding:9px 13px;font:inherit;font-size:11px;font-weight:700;white-space:nowrap}
+.accounting-jump button.active{background:#e5f2ee;border-color:#c8e3d9;color:var(--primary)}
+.accounting-block{scroll-margin-top:78px;margin:0 0 22px;padding:15px;background:var(--white);border:1px solid var(--line);border-radius:19px;box-shadow:0 5px 18px #173b3b08}
+.accounting-block-head{display:flex;align-items:center;gap:11px;margin:0 0 14px;padding:0 0 12px;border-bottom:1px solid var(--line)}
+.accounting-block-head h3{margin:0;color:var(--ink);font-size:15px}
+.accounting-block-head p{margin:4px 0 0;color:var(--muted);font-size:11px;line-height:1.6}
+.accounting-block-icon{width:37px;height:37px;flex:0 0 37px;display:grid;place-items:center;border-radius:12px;background:#edf5f1;color:var(--primary);font-size:19px;font-weight:800}
+.accounting-block>.rep-title{margin-top:15px}
+.accounting-block>.form-card,.accounting-block>#accountingSummary,.accounting-block>#advancedAccountingRoot{margin-inline:0}
+.e-side-group{margin:12px 5px 5px;padding-top:10px;border-top:1px solid var(--line)}
+.e-side-group:first-of-type{border-top:0;margin-top:3px;padding-top:0}
+.e-side-group-title{display:block;padding:0 11px 6px;color:var(--muted);font-size:10px;font-weight:800;letter-spacing:.2px}
+.e-item{font-size:14px}
+.e-item.active{background:#e8f3ef}
+[data-theme="dark"] .accounting-jump button.active{background:#173a32;border-color:#285849;color:#b9e2d3}
+[data-theme="dark"] .e-item.active{background:#163a31}
+@media(max-width:899px){.accounting-block{padding:12px;border-radius:16px}.accounting-jump{top:4px}.dash-quick-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (min-width:900px){
   body{padding-bottom:0;padding-inline-start:var(--sw,252px);transition:padding .25s}
   body.e-mini{--sw:76px}
@@ -582,7 +602,15 @@ input,select,textarea{border-radius:14px;border:1px solid #E3DCC9;background:#FF
     </section>
 
     <section class="page" id="page-accounting">
-      <div class="section-heading"><div><h2>المركز المالي</h2><div class="muted">قراءة الوضع المالي للصيدلية من العمليات المسجلة</div></div><span class="tag">للمدير والمالك</span></div>
+      <div class="section-heading"><div><h2>المركز المالي والمحاسبة</h2><div class="muted">نظرة واضحة على أداء الصيدلية وحركة النقد والقيود والأرصدة</div></div><span class="tag">للمدير والمالك</span></div>
+      <nav class="accounting-jump" aria-label="التنقل داخل المحاسبة">
+        <button type="button" class="active" onclick="scrollAccountingTo('accounting-overview',this)">نظرة مالية</button>
+        <button type="button" onclick="scrollAccountingTo('accounting-cash',this)">الصندوق والمصاريف</button>
+        <button type="button" onclick="scrollAccountingTo('accounting-activity',this)">الحركة المالية</button>
+        <button type="button" onclick="scrollAccountingTo('accounting-ledger-tools',this)">القيود والأستاذ</button>
+      </nav>
+      <section class="accounting-block" id="accounting-overview">
+        <div class="accounting-block-head"><span class="accounting-block-icon">▤</span><div><h3>النظرة المالية</h3><p>تابع المبيعات والربحية خلال الفترة التي تختارها.</p></div></div>
       <div class="form-card" style="margin-bottom:12px">
         <label for="accountingPeriod">فترة تحليل المبيعات والأرباح</label>
         <select id="accountingPeriod" onchange="renderAccounting()">
@@ -596,7 +624,9 @@ input,select,textarea{border-radius:14px;border:1px solid #E3DCC9;background:#FF
         <button class="btn primary" type="button" onclick="printMonthlyProfitReport()">🖨️ تصدير تقرير الأرباح والخسائر PDF</button>
       </div>
       <div class="notice" style="margin-top:12px">الربح الإجمالي بعد تكلفة الأدوية والخصومات وقبل المصاريف التشغيلية. المصروف المدفوع يؤثر على الصندوق، أما المصروف المستحق فيؤثر على النتيجة التشغيلية والالتزامات ولا يخصم من الصندوق حتى دفعه. رصيد الصندوق أدناه يُحسب من المبيعات النقدية وتحصيلات الديون ودفعات الموردين والحركات اليدوية المسجلة. المشتريات المستلمة لا تُخصم تلقائياً من الصندوق لأن الاستلام لا يثبت أن المورد قُبض نقداً.</div>
-      <h3 class="rep-title">💰 الصندوق والمصاريف</h3>
+      </section>
+      <section class="accounting-block" id="accounting-cash">
+      <div class="accounting-block-head"><span class="accounting-block-icon">▣</span><div><h3>الصندوق والمصاريف</h3><p>سجّل المقبوضات والمدفوعات وراجع الرصيد والمصاريف المستحقة.</p></div></div>
       <div id="cashSummary" class="stats" style="margin-bottom:12px"></div>
       <form id="cashTransactionForm" class="form-card" style="margin-bottom:12px">
         <h3 style="margin-top:0">＋ تسجيل حركة صندوق</h3>
@@ -608,11 +638,15 @@ input,select,textarea{border-radius:14px;border:1px solid #E3DCC9;background:#FF
         <button class="btn" type="submit" style="width:100%;margin-top:10px">حفظ الحركة</button>
       </form>
       <div class="form-card" style="margin-bottom:14px"><h3 style="margin-top:0">كشف حساب الصندوق</h3><div class="muted" style="margin-bottom:8px">يعرض المقبوضات والمدفوعات بترتيب زمني، مع الرصيد المتبقي بعد كل حركة. الفلتر الزمني أعلاه يحدد فترة العرض، بينما يبقى الرصيد التراكمي محسوباً من الرصيد الافتتاحي. لا يحسب الدين غير المحصل أو قيمة المخزون كنقد.</div><div id="cashLedger"></div><h4 style="margin:16px 0 8px">المصاريف المستحقة</h4><div id="cashPayables"></div></div>
-      <h3 class="rep-title">دفتر الحركة المالية</h3>
+      </section>
+      <section class="accounting-block" id="accounting-activity">
+      <div class="accounting-block-head"><span class="accounting-block-icon">⇄</span><div><h3>دفتر الحركة المالية</h3><p>سجل موحد لمتابعة الحركات التشغيلية والمالية المرتبطة.</p></div></div>
       <div class="muted" style="margin-bottom:8px">سجل موحد للمبيعات والدفعات والمشتريات والاستلامات.</div>
       <div id="accountingLedger" class="form-card"></div>
-      <h3 class="rep-title">📚 المحاسبة المتقدمة — الإصدار الأول</h3>
-      <div class="notice" style="margin-bottom:12px">هذا أول محرك قيود مزدوجة في إيبلا. القيود اليدوية تحفظ ضمن بيانات الصيدلية المتزامنة، ويجب أن يتساوى مجموع المدين والدائن قبل الحفظ. لا تُحوّل العمليات القديمة تلقائياً في هذه النسخة؛ سنربط المبيعات والمشتريات والمصاريف آلياً بعد اختبار هذا الأساس.</div>
+      </section>
+      <section class="accounting-block" id="accounting-ledger-tools">
+      <div class="accounting-block-head"><span class="accounting-block-icon">▥</span><div><h3>القيود والمراجعة المحاسبية</h3><p>دليل الحسابات والقيود المتوازنة وميزان المراجعة ودفتر الأستاذ.</p></div></div>
+      <div class="notice" style="margin-bottom:12px">من هنا يمكنك مراجعة دليل الحسابات، وتسجيل القيود المحاسبية المتوازنة، ثم متابعة أرصدة الحسابات وحركتها في ميزان المراجعة ودفتر الأستاذ.</div>
       <div id="advancedAccountingRoot">
         <div class="form-card" style="margin-bottom:12px"><h3 style="margin-top:0">دليل الحسابات</h3><div id="accountChart"></div></div>
         <form id="journalEntryForm" class="form-card" style="margin-bottom:12px">
@@ -627,6 +661,7 @@ input,select,textarea{border-radius:14px;border:1px solid #E3DCC9;background:#FF
         <div class="form-card" style="margin-bottom:12px"><h3 style="margin-top:0">ميزان المراجعة</h3><div id="trialBalance"></div></div>
         <div class="form-card gl-ledger-card"><div class="purchase-panel-title"><div><h3 style="margin:0">دفتر الأستاذ</h3><p>تصفح الحركة حسب السنة ثم الشهر ثم اليوم، مع الرصيد الافتتاحي والختامي لكل فترة.</p></div><span class="gl-mark">GL</span></div><div class="field"><label for="generalLedgerAccount">اختر الحساب</label><select id="generalLedgerAccount" onchange="renderGeneralLedger()"></select></div><div id="generalLedgerRows"></div></div>
       </div>
+      </section>
     </section>
 
     <section class="page" id="page-reports">
@@ -779,18 +814,18 @@ input,select,textarea{border-radius:14px;border:1px solid #E3DCC9;background:#FF
     </section>
   </main>
 
-  <nav class="bottom-nav">
-    <button class="active" data-page="home" onclick="showPage('home')"><span>🏠</span>الرئيسية</button>
-    <button data-page="sell" onclick="showPage('sell')"><span>🛒</span>البيع</button>
-    <button data-page="inventory" onclick="showPage('inventory')"><span>💊</span>المخزون</button>
-    <button data-page="purchasing" onclick="showPage('purchasing')"><span>🧾</span>المشتريات</button>
-    <button data-page="reports" onclick="showPage('reports')"><span>📊</span>التقارير</button>
-    <button id="accountingNav" data-page="accounting" onclick="showPage('accounting')"><span>💹</span>المحاسبة</button>
-    <button id="intelligenceNav" data-page="intelligence" onclick="showPage('intelligence')"><span>🧠</span>المساعد الذكي</button>
-    <button data-page="debts" onclick="showPage('debts')"><span>📒</span>الديون</button>
-    <button data-page="suppliers" onclick="showPage('suppliers')"><span>🏭</span>الموردون</button>
-    <button data-page="backup" onclick="showPage('backup')"><span>🗂️</span>النسخ</button>
-    <button id="platformAdminNav" data-page="platform-admin" style="display:none" onclick="showPage('platform-admin')"><span>🛡️</span>إدارة إيبلا</button>
+  <nav class="bottom-nav" aria-label="التنقل بين أقسام إيبلا">
+    <button class="active" data-page="home" data-nav-group="الرئيسية والتشغيل" onclick="showPage('home')"><span>🏠</span>الرئيسية</button>
+    <button data-page="sell" data-nav-group="الرئيسية والتشغيل" onclick="showPage('sell')"><span>🛒</span>البيع</button>
+    <button data-page="inventory" data-nav-group="الرئيسية والتشغيل" onclick="showPage('inventory')"><span>💊</span>المخزون</button>
+    <button data-page="purchasing" data-nav-group="المشتريات والحسابات" onclick="showPage('purchasing')"><span>🧾</span>المشتريات</button>
+    <button data-page="suppliers" data-nav-group="المشتريات والحسابات" onclick="showPage('suppliers')"><span>🏭</span>الموردون</button>
+    <button data-page="debts" data-nav-group="المشتريات والحسابات" onclick="showPage('debts')"><span>📒</span>ديون الزبائن</button>
+    <button id="accountingNav" data-page="accounting" data-nav-group="الإدارة المالية" onclick="showPage('accounting')"><span>💹</span>المحاسبة</button>
+    <button data-page="reports" data-nav-group="الإدارة المالية" onclick="showPage('reports')"><span>📊</span>التقارير</button>
+    <button id="intelligenceNav" data-page="intelligence" data-nav-group="الأدوات والإدارة" onclick="showPage('intelligence')"><span>🧠</span>المساعد الذكي</button>
+    <button data-page="backup" data-nav-group="الأدوات والإدارة" onclick="showPage('backup')"><span>🗂️</span>النسخ الاحتياطي</button>
+    <button id="platformAdminNav" data-page="platform-admin" data-nav-group="الأدوات والإدارة" style="display:none" onclick="showPage('platform-admin')"><span>🛡️</span>إدارة إيبلا</button>
   </nav>
 
   <div class="modal" id="manualPurchaseOrderModal">
@@ -1213,6 +1248,13 @@ input,select,textarea{border-radius:14px;border:1px solid #E3DCC9;background:#FF
       toast.style.display = 'block';
       clearTimeout(showToast.timer);
       showToast.timer = setTimeout(() => toast.style.display = 'none', 2600);
+    }
+
+    function scrollAccountingTo(sectionId, button) {
+      var target=document.getElementById(sectionId);
+      if(!target) return;
+      document.querySelectorAll('.accounting-jump button').forEach(function(b){b.classList.toggle('active',b===button);});
+      target.scrollIntoView({behavior:'smooth',block:'start'});
     }
 
     function showPage(page) {
@@ -4284,13 +4326,19 @@ $('logoutBtn').onclick = async () => {
     function close(){document.body.classList.remove('e-open');}
     function build(){
       side.innerHTML='<div class="e-brand"><span class="logo-pill" aria-hidden="true"></span><span class="e-brand-text">إيبلا EBLA</span></div>';
+      var currentGroup=null, groupBox=null;
       nav.querySelectorAll('button[data-page]').forEach(function(b){
         if(b.style.display==='none') return;
+        var group=b.dataset.navGroup||'الأقسام';
+        if(group!==currentGroup){
+          currentGroup=group; groupBox=document.createElement('div'); groupBox.className='e-side-group';
+          var title=document.createElement('span'); title.className='e-side-group-title'; title.textContent=group; groupBox.appendChild(title); side.appendChild(groupBox);
+        }
         var it=document.createElement('button'); it.type='button'; it.className='e-item'+(b.classList.contains('active')?' active':'');
         it.innerHTML=ico(b.querySelector('span')||b)+'<span></span>';
         it.lastChild.textContent=b.textContent.trim(); it.title=it.lastChild.textContent;
         it.onclick=function(){b.click(); close(); window.scrollTo(0,0); setTimeout(build,60);};
-        side.appendChild(it);
+        groupBox.appendChild(it);
       });
     }
     var wide=function(){return window.matchMedia('(min-width:900px)').matches;};
