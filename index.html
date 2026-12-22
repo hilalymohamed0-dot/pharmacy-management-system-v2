@@ -1322,8 +1322,8 @@ input,select,textarea{border-radius:14px;border:1px solid #E3DCC9;background:#FF
       document.getElementById('catalogResults').style.display = 'none';
       document.getElementById('catalogStatus').textContent = 'ابحث في قاعدة الأدوية المشتركة على Firebase، أو اكتب اسماً جديداً لإضافته يدوياً.';
       document.getElementById('publishToCatalog').checked = false;
-      document.getElementById('publishToCatalog').disabled = !isPlatformAdmin;
-      document.getElementById('publishToCatalog').closest('.field').style.display = isPlatformAdmin ? '' : 'none';
+      document.getElementById('publishToCatalog').disabled = window.isPlatformAdmin !== true;
+      document.getElementById('publishToCatalog').closest('.field').style.display = window.isPlatformAdmin === true ? '' : 'none';
       document.getElementById('minQuantity').value = '5';
       document.getElementById('formTitle').textContent = 'إضافة دواء جديد';
       document.getElementById('medicineModal').classList.add('show');
@@ -1421,7 +1421,7 @@ input,select,textarea{border-radius:14px;border:1px solid #E3DCC9;background:#FF
       }
 
       if (saveMedicines()) {
-        const publish = isPlatformAdmin && document.getElementById('publishToCatalog').checked;
+        const publish = window.isPlatformAdmin === true && document.getElementById('publishToCatalog').checked;
         if (publish && typeof window.saveDrugToSharedCatalog === 'function') {
           const result = await window.saveDrugToSharedCatalog({
             name: item.name, barcode: item.barcode, barcodes: item.barcodes, activeIngredient: item.activeIngredient,
@@ -3582,7 +3582,7 @@ function clearWorkspaceSession() {
   activePharmacyId = null;
   activePharmacyName = '';
   currentRole = '';
-  isPlatformAdmin = false;
+  isPlatformAdmin = false; window.isPlatformAdmin = isPlatformAdmin;
   catalogReady = false;
   sharedDrugCatalog = [];
   cashCloudUnavailable = false;
@@ -4050,7 +4050,7 @@ async function loadUserWorkspace(user) {
 // Central platform administration. Authorization is enforced by Firestore Rules, not UI visibility.
 async function verifyPlatformAdmin(user) {
   const snap = await getDoc(doc(db, 'platform_admins', user.uid));
-  isPlatformAdmin = snap.exists() && snap.data().active === true;
+  isPlatformAdmin = snap.exists() && snap.data().active === true; window.isPlatformAdmin = isPlatformAdmin;
   $('platformAdminNav').style.display = isPlatformAdmin ? '' : 'none';
   return isPlatformAdmin;
 }
