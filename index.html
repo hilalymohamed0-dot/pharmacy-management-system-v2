@@ -493,6 +493,19 @@ input,select,textarea{border-radius:14px;border:1px solid #E3DCC9;background:#FF
   .toast,.e-undo{bottom:28px}
 }
 </style>
+
+<style id="ebla-smart-inventory-v1">
+.si-intro{background:linear-gradient(135deg,#edf7f2,#f8fbf9);border:1px solid #dcebe3;border-radius:18px;padding:16px;margin-bottom:14px}
+.si-intro h2{margin:0 0 6px;color:#176b52}.si-intro p{margin:0;color:#52675d;font-size:13px;line-height:1.8}
+.si-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:12px 0}
+.si-stat{background:var(--card,#fff);border:1px solid var(--line);border-radius:14px;padding:12px}.si-stat b{display:block;font-size:22px;color:var(--primary)}.si-stat span{font-size:11px;color:var(--muted)}
+.si-shelf{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px;border:1px solid var(--line);border-radius:13px;background:var(--card);margin-bottom:8px}
+.si-shelf-info{min-width:0}.si-shelf-info b{display:block;font-size:14px}.si-shelf-info small{color:var(--muted)}.si-actions{display:flex;gap:6px;flex-wrap:wrap}.si-archived{opacity:.62}
+.si-note{font-size:12px;line-height:1.8;padding:10px 12px;border-radius:12px;background:#fff8e9;border:1px solid #f1dfb8;color:#76551b;margin:10px 0}
+@media(max-width:520px){.si-shelf{align-items:flex-start;flex-direction:column}.si-actions{width:100%}.si-actions button{flex:1}.si-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+[data-theme="dark"] .si-intro{background:#142c25;border-color:#294b3e}. [data-theme="dark"] .si-intro h2{color:#a7dfc4}. [data-theme="dark"] .si-intro p{color:#c1d3ca}
+</style>
+
 </head>
 <body>
   <div id="authGate" class="auth-gate">
@@ -812,12 +825,28 @@ input,select,textarea{border-radius:14px;border:1px solid #E3DCC9;background:#FF
       <div id="platformPharmacyStatus" class="muted" style="margin-bottom:10px">جاري تحميل الصيدليات…</div>
       <div id="platformPharmacyList" class="list"></div>
     </section>
+
+    <section class="page" id="page-smart-inventory">
+      <div class="section-heading"><div><h2>الجرد الذكي</h2><div class="muted">EBLA Smart Inventory · تهيئة الصيدلية</div></div><span class="tag">المرحلة 1</span></div>
+      <div class="si-intro"><h2>جرد منظم دون تعطيل الصيدلية</h2><p>نبدأ بتجهيز رفوف الصيدلية، ثم نبني جلسات العد المتزامنة والباركود والمراجعة والتسوية على أساس واضح.</p></div>
+      <div class="si-grid"><div class="si-stat"><b id="siShelfCount">0</b><span>إجمالي الرفوف</span></div><div class="si-stat"><b id="siActiveShelfCount">0</b><span>رفوف نشطة</span></div></div>
+      <div class="form-card" id="siShelfFormCard">
+        <div class="rep-title"><h3 id="siShelfFormTitle">إضافة رف جديد</h3></div>
+        <div class="field"><label for="siShelfName">اسم الرف أو رمزه *</label><input id="siShelfName" maxlength="50" placeholder="مثال: A-01 أو رف المسكنات" autocomplete="off"></div>
+        <div class="form-actions"><button class="btn" type="button" onclick="siSaveShelf()">حفظ الرف</button><button class="btn light" type="button" onclick="siCancelEdit()">إلغاء</button></div>
+        <div id="siShelfFeedback" class="muted" style="margin-top:8px" aria-live="polite"></div>
+      </div>
+      <div class="section-heading" style="margin-top:18px"><div><h3>رفوف الصيدلية</h3><div class="muted">يمكن تعديل الاسم أو إيقاف الرف وإعادة تفعيله.</div></div></div>
+      <div id="siShelfList" class="list"></div>
+      <div class="si-note"><b>تنبيه المرحلة الأولى:</b> إدارة الرفوف جاهزة كجزء تأسيسي، لكن مزامنتها بين الأجهزة لم تُفعّل بعد. لن نبدأ جلسات الجرد متعددة الموظفين قبل ربط مجموعات الجرد بقواعد Firestore واختبار الصلاحيات.</div>
+    </section>
   </main>
 
   <nav class="bottom-nav" aria-label="التنقل بين أقسام إيبلا">
     <button class="active" data-page="home" data-nav-group="الرئيسية والتشغيل" onclick="showPage('home')"><span>🏠</span>الرئيسية</button>
     <button data-page="sell" data-nav-group="الرئيسية والتشغيل" onclick="showPage('sell')"><span>🛒</span>البيع</button>
     <button data-page="inventory" data-nav-group="الرئيسية والتشغيل" onclick="showPage('inventory')"><span>💊</span>المخزون</button>
+    <button data-page="smart-inventory" data-nav-group="الرئيسية والتشغيل" onclick="showPage('smart-inventory')"><span>📦</span>الجرد الذكي</button>
     <button data-page="purchasing" data-nav-group="المشتريات والحسابات" onclick="showPage('purchasing')"><span>🧾</span>المشتريات</button>
     <button data-page="suppliers" data-nav-group="المشتريات والحسابات" onclick="showPage('suppliers')"><span>🏭</span>الموردون</button>
     <button data-page="debts" data-nav-group="المشتريات والحسابات" onclick="showPage('debts')"><span>📒</span>ديون الزبائن</button>
@@ -1272,6 +1301,7 @@ input,select,textarea{border-radius:14px;border:1px solid #E3DCC9;background:#FF
         el.classList.toggle('active', el.dataset.page === page);
       });
       if (page === 'inventory') renderInventory();
+      if (page === 'smart-inventory') siRenderShelves();
       if (page === 'home') renderDashboard();
       if (page === 'reports') renderReports();
       if (page === 'accounting') { renderAccounting(); renderCashBox(); }
@@ -3524,6 +3554,33 @@ input,select,textarea{border-radius:14px;border:1px solid #E3DCC9;background:#FF
     renderReports();
     renderDebts();
     renderEblaIntelligence();
+
+    // EBLA Smart Inventory - Phase 1: shelf setup (tenant-scoped local draft).
+    let siEditingShelfId = null;
+    function siStorageKey(){ const pid=window.EBLA_ACTIVE_PHARMACY_ID||''; return pid ? 'ebla_'+pid+'_inventory_shelves_v1' : ''; }
+    function siLoadShelves(){ const key=siStorageKey(); if(!key) return []; try { const x=JSON.parse(localStorage.getItem(key)||'[]'); return Array.isArray(x)?x:[]; } catch(e){ return []; } }
+    function siStoreShelves(rows){ const key=siStorageKey(); if(!key){ showToast('سجّل الدخول وافتح الصيدلية أولاً.'); return false; } try { localStorage.setItem(key,JSON.stringify(rows)); return true; } catch(e){ showToast('تعذر حفظ إعدادات الرفوف على هذا الجهاز.'); return false; } }
+    function siRenderShelves(){
+      const rows=siLoadShelves(); const active=rows.filter(x=>x.active!==false);
+      const total=document.getElementById('siShelfCount'), act=document.getElementById('siActiveShelfCount'), list=document.getElementById('siShelfList');
+      if(!total||!act||!list) return; total.textContent=rows.length; act.textContent=active.length;
+      if(currentRole!=='owner'){ const form=document.getElementById('siShelfFormCard'); if(form) form.style.display='none'; }
+      else { const form=document.getElementById('siShelfFormCard'); if(form) form.style.display='block'; }
+      list.innerHTML=rows.slice().sort((a,b)=>String(a.name).localeCompare(String(b.name),'ar')).map(x=>`<article class="si-shelf ${x.active===false?'si-archived':''}"><div class="si-shelf-info"><b>${safeText(x.name)}</b><small>${x.active===false?'متوقف':'نشط'} · أُضيف ${new Date(x.createdAt||Date.now()).toLocaleDateString('ar')}</small></div><div class="si-actions">${currentRole!=='employee'?`<button class="btn secondary small" onclick="siEditShelf('${safeText(x.id)}')">تعديل</button><button class="btn ${x.active===false?'':'light'} small" onclick="siToggleShelf('${safeText(x.id)}')">${x.active===false?'إعادة تفعيل':'إيقاف'}</button>`:''}</div></article>`).join('') || '<div class="empty">لم تُضف رفوف بعد. أضف أول رف لتجهيز الجرد.</div>';
+    }
+    window.siSaveShelf=function(){
+      if(currentRole!=='owner') return showToast('إدارة الرفوف متاحة للمالك فقط.');
+      const input=document.getElementById('siShelfName'), name=String(input?.value||'').trim(); if(!name) return showToast('اكتب اسم الرف أو رمزه.');
+      const rows=siLoadShelves(); const duplicate=rows.find(x=>String(x.name).toLocaleLowerCase()===name.toLocaleLowerCase()&&x.id!==siEditingShelfId); if(duplicate) return showToast('هذا الاسم أو الرمز مستخدم لرف آخر.');
+      const now=new Date().toISOString();
+      if(siEditingShelfId){ const item=rows.find(x=>x.id===siEditingShelfId); if(!item) return siCancelEdit(); item.name=name; item.updatedAt=now; }
+      else rows.push({id:crypto.randomUUID?crypto.randomUUID():'shelf_'+Date.now()+'_'+Math.random().toString(36).slice(2,8),name,active:true,createdAt:now,updatedAt:now});
+      if(siStoreShelves(rows)){ siCancelEdit(); siRenderShelves(); const f=document.getElementById('siShelfFeedback'); if(f) f.textContent='تم حفظ الرف على هذا الجهاز.'; }
+    };
+    window.siEditShelf=function(id){ if(currentRole!=='owner') return; const x=siLoadShelves().find(a=>a.id===id); if(!x)return; siEditingShelfId=id; document.getElementById('siShelfName').value=x.name; document.getElementById('siShelfFormTitle').textContent='تعديل اسم الرف'; document.getElementById('siShelfName').focus(); };
+    window.siCancelEdit=function(){ siEditingShelfId=null; const i=document.getElementById('siShelfName'); if(i)i.value=''; const t=document.getElementById('siShelfFormTitle'); if(t)t.textContent='إضافة رف جديد'; };
+    window.siToggleShelf=function(id){ if(currentRole!=='owner') return showToast('تعديل الرفوف متاح للمالك فقط.'); const rows=siLoadShelves(); const x=rows.find(a=>a.id===id); if(!x)return; x.active=x.active===false; x.updatedAt=new Date().toISOString(); if(siStoreShelves(rows))siRenderShelves(); };
+
   </script>
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
