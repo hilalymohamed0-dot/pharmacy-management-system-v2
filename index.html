@@ -838,7 +838,7 @@ input,select,textarea{border-radius:14px;border:1px solid #E3DCC9;background:#FF
       </div>
       <div class="section-heading" style="margin-top:18px"><div><h3>رفوف الصيدلية</h3><div class="muted">يمكن تعديل الاسم أو إيقاف الرف وإعادة تفعيله.</div></div></div>
       <div id="siShelfList" class="list"></div>
-      <div class="si-note"><b>تنبيه المرحلة الأولى:</b> إدارة الرفوف جاهزة كجزء تأسيسي، لكن مزامنتها بين الأجهزة لم تُفعّل بعد. لن نبدأ جلسات الجرد متعددة الموظفين قبل ربط مجموعات الجرد بقواعد Firestore واختبار الصلاحيات.</div>
+      <div class="si-note"><b>تنبيه المرحلة الأولى:</b> الرفوف تُحفظ في حساب الصيدلية عبر Firebase. جلسات الجرد متعددة الموظفين والباركود والتسوية ستُفعّل في مراحل لاحقة بعد الاختبار.</div>
     </section>
   </main>
 
@@ -2022,6 +2022,7 @@ input,select,textarea{border-radius:14px;border:1px solid #E3DCC9;background:#FF
     }
 
     function openReceive(id) {
+      if (!['owner','manager'].includes(currentRole)) return showToast('استلام المشتريات متاح للمالك والمدير فقط.');
       const m = medicines.find(x => x.id === id);
       if (!m) return;
       document.getElementById('receiveId').value = m.id;
@@ -2037,6 +2038,7 @@ input,select,textarea{border-radius:14px;border:1px solid #E3DCC9;background:#FF
     function closeReceive() { document.getElementById('receiveModal').classList.remove('show'); }
 
     function submitReceive() {
+      if (!['owner','manager'].includes(currentRole)) return showToast('استلام المشتريات متاح للمالك والمدير فقط.');
       const id = document.getElementById('receiveId').value;
       const m = medicines.find(x => x.id === id);
       if (!m) return;
@@ -2883,6 +2885,9 @@ input,select,textarea{border-radius:14px;border:1px solid #E3DCC9;background:#FF
     function journalRowsAll(){ return cashTransactions.filter(x=>x && x.type==='journal' && Array.isArray(x.lines)); }
     // Automatic posting bridge: each source transaction gets one linked journal entry.
     function postLinkedJournal(sourceType, sourceId, date, description, lines){
+      // Employees are not authorized to read/write the accounting collection.
+      // Their sales and debt collections are journalized by an owner/manager device.
+      if(currentRole==='employee') return true;
       if(!sourceId || !Array.isArray(lines) || lines.length<2) return false;
       if(cashTransactions.some(x=>x && x.type==='journal' && x.sourceType===sourceType && String(x.sourceId)===String(sourceId))) return true;
       const clean=lines.filter(l=>(Number(l.debit)||0)>0 || (Number(l.credit)||0)>0).map(l=>({account:String(l.account),debit:Number(l.debit)||0,credit:Number(l.credit)||0}));
@@ -2904,6 +2909,16 @@ input,select,textarea{border-radius:14px;border:1px solid #E3DCC9;background:#FF
       if(!payment)return false; const amount=Number(payment.amount)||0;
       return postLinkedJournal('debt_collection',payment.id,payment.date,'تحصيل من الزبون '+(sale.customerName||''),[{account:'101',debit:amount,credit:0},{account:'110',debit:0,credit:amount}]);
     }
+    // Employee devices sync operational sales only. The owner/manager device
+    // creates accounting journals after receiving the shared sale record.
+    window.EBLA_reconcileSalesAccounting = function(rows){
+      if(!['owner','manager'].includes(currentRole) || !Array.isArray(rows)) return;
+      rows.forEach(sale=>{
+        if(!sale || !sale.id) return;
+        postSaleAccounting(sale);
+        (Array.isArray(sale.payments)?sale.payments:[]).forEach(payment=>postDebtCollectionAccounting(sale,payment));
+      });
+    };
     function reverseSaleAccounting(sale){
       const paymentIds=new Set((sale.payments||[]).map(p=>String(p.id)));
       const originals=journalRowsAll().filter(j=>(j.sourceType==='sale' && String(j.sourceId)===String(sale.id)) || (j.sourceType==='debt_collection' && paymentIds.has(String(j.sourceId))));
@@ -3560,26 +3575,49 @@ input,select,textarea{border-radius:14px;border:1px solid #E3DCC9;background:#FF
     function siStorageKey(){ const pid=window.EBLA_ACTIVE_PHARMACY_ID||''; return pid ? 'ebla_'+pid+'_inventory_shelves_v1' : ''; }
     function siLoadShelves(){ const key=siStorageKey(); if(!key) return []; try { const x=JSON.parse(localStorage.getItem(key)||'[]'); return Array.isArray(x)?x:[]; } catch(e){ return []; } }
     function siStoreShelves(rows){ const key=siStorageKey(); if(!key){ showToast('سجّل الدخول وافتح الصيدلية أولاً.'); return false; } try { localStorage.setItem(key,JSON.stringify(rows)); return true; } catch(e){ showToast('تعذر حفظ إعدادات الرفوف على هذا الجهاز.'); return false; } }
+    function siSaveLocalShelves(rows){ const key=siStorageKey(); if(!key)return false; try{localStorage.setItem(key,JSON.stringify(rows));return true;}catch(e){return false;} }
+    window.EBLA_SI_applyShelves=function(rows,cloudHasDocs){
+      const local=siLoadShelves();
+      if(cloudHasDocs){
+        const cloudIds=new Set(rows.map(x=>String(x.id)));
+        const legacy=local.filter(x=>!cloudIds.has(String(x.id)));
+        if(legacy.length){ try{localStorage.setItem(siStorageKey()+'_legacy_backup',JSON.stringify(legacy));}catch(e){} }
+        siSaveLocalShelves(rows);
+        const f=document.getElementById('siShelfFeedback'); if(f)f.textContent=legacy.length?'تمت مزامنة الرفوف السحابية، وحُفظت '+legacy.length+' رفوف محلية قديمة في نسخة احتياطية منفصلة.':'الرفوف متزامنة مع حساب الصيدلية.';
+      }
+      else if(local.length){ const f=document.getElementById('siShelfFeedback'); if(f)f.innerHTML='وجدنا رفوفاً قديمة محفوظة على هذا الجهاز ولم نرفعها تلقائياً. <button class="btn secondary small" type="button" onclick="siImportLocalShelves()">استيراد الرفوف القديمة إلى السحابة</button>'; }
+      else { siSaveLocalShelves([]); const f=document.getElementById('siShelfFeedback'); if(f)f.textContent='لا توجد رفوف سحابية بعد. أضف رفاً جديداً للبدء.'; }
+      siRenderShelves();
+    };
+    window.siImportLocalShelves=async function(){
+      if(currentRole!=='owner')return showToast('استيراد الرفوف متاح للمالك فقط.');
+      const rows=siLoadShelves(); if(!rows.length)return showToast('لا توجد رفوف محلية لاستيرادها.');
+      if(!confirm('سيتم رفع '+rows.length+' رف/رفوف إلى حساب الصيدلية. لن تُحذف النسخة المحلية. متابعة؟'))return;
+      try{ await window.EBLA_SI_importShelves(rows); showToast('تم إرسال الرفوف للاستيراد إلى السحابة.'); }
+      catch(e){showToast('تعذر الاستيراد: '+(e.message||e.code||'خطأ'));}
+    };
     function siRenderShelves(){
       const rows=siLoadShelves(); const active=rows.filter(x=>x.active!==false);
       const total=document.getElementById('siShelfCount'), act=document.getElementById('siActiveShelfCount'), list=document.getElementById('siShelfList');
       if(!total||!act||!list) return; total.textContent=rows.length; act.textContent=active.length;
       if(currentRole!=='owner'){ const form=document.getElementById('siShelfFormCard'); if(form) form.style.display='none'; }
       else { const form=document.getElementById('siShelfFormCard'); if(form) form.style.display='block'; }
-      list.innerHTML=rows.slice().sort((a,b)=>String(a.name).localeCompare(String(b.name),'ar')).map(x=>`<article class="si-shelf ${x.active===false?'si-archived':''}"><div class="si-shelf-info"><b>${safeText(x.name)}</b><small>${x.active===false?'متوقف':'نشط'} · أُضيف ${new Date(x.createdAt||Date.now()).toLocaleDateString('ar')}</small></div><div class="si-actions">${currentRole!=='employee'?`<button class="btn secondary small" onclick="siEditShelf('${safeText(x.id)}')">تعديل</button><button class="btn ${x.active===false?'':'light'} small" onclick="siToggleShelf('${safeText(x.id)}')">${x.active===false?'إعادة تفعيل':'إيقاف'}</button>`:''}</div></article>`).join('') || '<div class="empty">لم تُضف رفوف بعد. أضف أول رف لتجهيز الجرد.</div>';
+      list.innerHTML=rows.slice().sort((a,b)=>String(a.name).localeCompare(String(b.name),'ar')).map(x=>`<article class="si-shelf ${x.active===false?'si-archived':''}"><div class="si-shelf-info"><b>${safeText(x.name)}</b><small>${x.active===false?'متوقف':'نشط'} · أُضيف ${new Date(x.createdAt||Date.now()).toLocaleDateString('ar')}</small></div><div class="si-actions">${currentRole==='owner'?`<button class="btn secondary small" onclick="siEditShelf('${safeText(x.id)}')">تعديل</button><button class="btn ${x.active===false?'':'light'} small" onclick="siToggleShelf('${safeText(x.id)}')">${x.active===false?'إعادة تفعيل':'إيقاف'}</button>`:''}</div></article>`).join('') || '<div class="empty">لم تُضف رفوف بعد. أضف أول رف لتجهيز الجرد.</div>';
     }
-    window.siSaveShelf=function(){
+    window.siSaveShelf=async function(){
       if(currentRole!=='owner') return showToast('إدارة الرفوف متاحة للمالك فقط.');
       const input=document.getElementById('siShelfName'), name=String(input?.value||'').trim(); if(!name) return showToast('اكتب اسم الرف أو رمزه.');
       const rows=siLoadShelves(); const duplicate=rows.find(x=>String(x.name).toLocaleLowerCase()===name.toLocaleLowerCase()&&x.id!==siEditingShelfId); if(duplicate) return showToast('هذا الاسم أو الرمز مستخدم لرف آخر.');
       const now=new Date().toISOString();
-      if(siEditingShelfId){ const item=rows.find(x=>x.id===siEditingShelfId); if(!item) return siCancelEdit(); item.name=name; item.updatedAt=now; }
-      else rows.push({id:crypto.randomUUID?crypto.randomUUID():'shelf_'+Date.now()+'_'+Math.random().toString(36).slice(2,8),name,active:true,createdAt:now,updatedAt:now});
-      if(siStoreShelves(rows)){ siCancelEdit(); siRenderShelves(); const f=document.getElementById('siShelfFeedback'); if(f) f.textContent='تم حفظ الرف على هذا الجهاز.'; }
+      const item=siEditingShelfId?rows.find(x=>x.id===siEditingShelfId):null;
+      if(siEditingShelfId&&!item)return siCancelEdit();
+      const shelf=item?{...item,name}:{id:crypto.randomUUID?crypto.randomUUID():'shelf_'+Date.now()+'_'+Math.random().toString(36).slice(2,8),name,active:true,createdAt:now,updatedAt:now};
+      try{ await window.EBLA_SI_saveShelf(shelf,!!item); siCancelEdit(); showToast('تم إرسال حفظ الرف إلى Firebase.'); }
+      catch(e){showToast('تعذر حفظ الرف: '+(e.message||e.code||'تحقق من الاتصال والصلاحيات.'));}
     };
     window.siEditShelf=function(id){ if(currentRole!=='owner') return; const x=siLoadShelves().find(a=>a.id===id); if(!x)return; siEditingShelfId=id; document.getElementById('siShelfName').value=x.name; document.getElementById('siShelfFormTitle').textContent='تعديل اسم الرف'; document.getElementById('siShelfName').focus(); };
     window.siCancelEdit=function(){ siEditingShelfId=null; const i=document.getElementById('siShelfName'); if(i)i.value=''; const t=document.getElementById('siShelfFormTitle'); if(t)t.textContent='إضافة رف جديد'; };
-    window.siToggleShelf=function(id){ if(currentRole!=='owner') return showToast('تعديل الرفوف متاح للمالك فقط.'); const rows=siLoadShelves(); const x=rows.find(a=>a.id===id); if(!x)return; x.active=x.active===false; x.updatedAt=new Date().toISOString(); if(siStoreShelves(rows))siRenderShelves(); };
+    window.siToggleShelf=async function(id){ if(currentRole!=='owner') return showToast('تعديل الرفوف متاح للمالك فقط.'); const x=siLoadShelves().find(a=>a.id===id); if(!x)return; try{await window.EBLA_SI_toggleShelf(id,x.active===false);showToast('تم إرسال تحديث حالة الرف.');}catch(e){showToast('تعذر تحديث الرف: '+(e.message||e.code||'خطأ'));} };
 
   </script>
 <script type="module">
@@ -3619,6 +3657,7 @@ const K = {
   cashCloses:       { key: null, get: () => window.EBLA_loadCashCloses ? window.EBLA_loadCashCloses() : [], set: v => { if (window.EBLA_saveCashCloses) window.EBLA_saveCashCloses(v); } }
 };
 const kinds = Object.keys(K);
+const managerOnlyKinds = new Set(['receipts','supplierPayments','purchaseReturns','cashTransactions','purchaseOrders','cashCloses']);
 const cloud = {}, ready = {};
 let unsubs = [], gateTimer = null, catalogUnsub = null, profileUnsub = null;
 let authCheckId = 0, authGateNotice = '';
@@ -3660,6 +3699,47 @@ function tenantCollection(kind) {
 function tenantDoc(kind, id) {
   if (!activePharmacyId) throw new Error('لم يتم تحديد الصيدلية');
   return doc(db, 'pharmacies', activePharmacyId, kind, String(id));
+}
+
+// EBLA Smart Inventory: cloud-backed shelf setup. Legacy local shelves are never uploaded automatically.
+let siShelvesUnsub = null;
+function siNormalizeShelf(d) {
+  const x = d.data();
+  const iso = v => v && typeof v.toDate === 'function' ? v.toDate().toISOString() : (v || '');
+  return { id:d.id, name:String(x.name||''), active:x.active!==false, createdAt:iso(x.createdAt), updatedAt:iso(x.updatedAt), createdBy:x.createdBy||'', updatedBy:x.updatedBy||'' };
+}
+window.EBLA_SI_saveShelf = async (shelf, isEdit) => {
+  if (!activePharmacyId || currentRole !== 'owner' || !auth.currentUser) throw new Error('يلزم تسجيل الدخول بحساب مالك الصيدلية.');
+  const ref = tenantDoc('inventory_shelves', shelf.id);
+  if (isEdit) await updateDoc(ref, { name:shelf.name, updatedAt:serverTimestamp(), updatedBy:auth.currentUser.uid });
+  else await setDoc(ref, { name:shelf.name, active:true, createdAt:serverTimestamp(), updatedAt:serverTimestamp(), createdBy:auth.currentUser.uid, updatedBy:auth.currentUser.uid });
+};
+window.EBLA_SI_toggleShelf = async (id, active) => {
+  if (!activePharmacyId || currentRole !== 'owner' || !auth.currentUser) throw new Error('يلزم تسجيل الدخول بحساب مالك الصيدلية.');
+  await updateDoc(tenantDoc('inventory_shelves', id), { active:!!active, updatedAt:serverTimestamp(), updatedBy:auth.currentUser.uid });
+};
+window.EBLA_SI_importShelves = async rows => {
+  if (!activePharmacyId || currentRole !== 'owner' || !auth.currentUser) throw new Error('يلزم حساب المالك.');
+  const existing = await getDocs(tenantCollection('inventory_shelves'));
+  if (!existing.empty) throw new Error('توجد رفوف سحابية بالفعل؛ أوقف الاستيراد لتجنب التكرار.');
+  const batch = writeBatch(db);
+  rows.forEach((s,i) => {
+    const id = String(s.id || ('legacy_shelf_'+i));
+    batch.set(tenantDoc('inventory_shelves', id), { name:String(s.name||'').trim(), active:s.active!==false, createdAt:serverTimestamp(), updatedAt:serverTimestamp(), createdBy:auth.currentUser.uid, updatedBy:auth.currentUser.uid });
+  });
+  await batch.commit();
+};
+function startShelfSync(sessionId) {
+  if (siShelvesUnsub) { try { siShelvesUnsub(); } catch(e) {} siShelvesUnsub=null; }
+  siShelvesUnsub = onSnapshot(tenantCollection('inventory_shelves'), snap => {
+    if (sessionId !== authCheckId) return;
+    const rows = snap.docs.map(siNormalizeShelf);
+    if (window.EBLA_SI_applyShelves) window.EBLA_SI_applyShelves(rows, !snap.empty);
+  }, err => {
+    if (sessionId !== authCheckId) return;
+    const f=$('siShelfFeedback'); if(f) f.textContent='تعذرت مزامنة الرفوف: '+(err.code||'تحقق من قواعد Firestore والاتصال.');
+  });
+  unsubs.push(() => { if(siShelvesUnsub){siShelvesUnsub();siShelvesUnsub=null;} });
 }
 function tenantStorageGet(key) {
   try { return localStorage.getItem(key); } catch (e) { return null; }
@@ -3902,6 +3982,7 @@ async function writeOps(kind, ops) {
 
 async function push(kind) {
   if (!activePharmacyId || !ready[kind]) return;
+  if (managerOnlyKinds.has(kind) && !['owner','manager'].includes(currentRole)) return;
   const next = toMap(K[kind].get()), prev = cloud[kind] || {}, ops = [];
   for (const id in next) {
     if (prev[id] === next[id]) continue;
@@ -3963,6 +4044,13 @@ function onSnap(kind, snap) {
     rerender();
   }
   if (kind === 'cashTransactions') cashCloudUnavailable = false;
+  if ((kind === 'sales' || kind === 'cashTransactions')
+      && ready.sales && ready.cashTransactions
+      && window.EBLA_reconcileSalesAccounting
+      && ['owner','manager'].includes(currentRole)) {
+    try { window.EBLA_reconcileSalesAccounting(K.sales.get()); }
+    catch(e) { console.warn('EBLA sales accounting reconciliation failed', e); }
+  }
   $('connectionStatus').textContent = (cashCloudUnavailable || cashCloseCloudUnavailable) ? '● بيانات الصندوق غير مكتملة المزامنة — تحقق من قواعد Firebase' : (snap.metadata.fromCache ? '● محلي (بانتظار السحابة)' : '● متزامن');
   checkGate();
 }
@@ -4061,23 +4149,22 @@ window.resetTrialPharmacyData = async function () {
 
 function startSync() {
   const sessionId = authCheckId;
+  startShelfSync(sessionId);
   $('gateForm').style.display = 'none';
   $('gateMsg').textContent = 'جاري مزامنة بيانات ' + activePharmacyName + '…';
   gateTimer = setTimeout(() => { $('gateMsg').textContent = 'المزامنة بطيئة، تأكد من الإنترنت وانتظر قليلاً…'; }, 8000);
   kinds.forEach(kind => {
-    if (kind === 'cashCloses' && currentRole === 'employee') { ready[kind] = true; cloud[kind] = {}; return; }
+    if (managerOnlyKinds.has(kind) && !['owner','manager'].includes(currentRole)) {
+      ready[kind] = true; cloud[kind] = {}; return;
+    }
     unsubs.push(onSnapshot(tenantCollection(kind), s => {
       if (sessionId !== authCheckId) return;
       onSnap(kind, s);
     }, e => {
       if (sessionId !== authCheckId) return;
-      if ((kind === 'cashTransactions' || kind === 'cashCloses') && e.code === 'permission-denied') {
-        // لا نمنع دخول الصيدلية عند غياب صلاحية مجموعة الصندوق، لكن نوضح أن المزامنة غير مكتملة.
-        if (kind === 'cashTransactions') cashCloudUnavailable = true;
-        if (kind === 'cashCloses') cashCloseCloudUnavailable = true;
-        ready[kind] = true; cloud[kind] = {};
-        $('connectionStatus').textContent = '● بيانات الصندوق محلية فقط — يلزم تحديث قواعد Firebase';
-        checkGate();
+      if (e.code === 'permission-denied') {
+        $('gateMsg').textContent = 'تم رفض مزامنة مجموعة ' + kind + '. تحقق من قواعد Firestore وصلاحيات الحساب.';
+        $('connectionStatus').textContent = '● المزامنة غير مكتملة — ' + kind;
         return;
       }
       $('gateMsg').textContent = e.code === 'permission-denied' ? 'ليس لديك صلاحية لهذه الصيدلية. تحقق من Firestore Rules.' : 'خطأ: ' + e.code;
