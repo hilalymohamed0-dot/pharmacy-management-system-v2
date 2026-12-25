@@ -1687,7 +1687,7 @@ input,select,textarea{border-radius:14px;border:1px solid #E3DCC9;background:#FF
 
     function todaySales() {
       const k = todayKey();
-      return sales.filter(x => todayKey(x.date) === k);
+      return sales.filter(x => todayKey(x.date) === k && x.status !== 'cancelled');
     }
 
     function norm(v) {
@@ -1873,7 +1873,7 @@ input,select,textarea{border-radius:14px;border:1px solid #E3DCC9;background:#FF
         const t = new Date(x.date).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
         return `<div class="sale-row"><b>${t}</b> · <b>${money(x.total)}</b>${Number(x.discountAmount || 0) > 0 ? `<div class="muted">قبل الخصم: ${money(x.subtotal ?? x.total + x.discountAmount)} · الخصم: ${money(x.discountAmount)}</div>` : ''}<br>${x.items.map(i => safeText(i.name) + ' × ' + number(i.qty)).join('، ')}
           <br><button class="btn secondary small" style="margin-top:6px" onclick="printSaleReceipt('${safeText(x.id)}')">🧾 طباعة / حفظ الوصل PDF</button>
-          <button class="btn danger small" style="margin-top:6px" onclick="cancelSale('${safeText(x.id)}')">إلغاء البيع وإرجاع الكمية</button></div>`;
+          ${x.status === 'cancelled' ? '<span class="tag expired">ملغاة / مرتجعة</span>' : `<button class="btn danger small" style="margin-top:6px" onclick="cancelSale('${safeText(x.id)}')">إلغاء الفاتورة / مرتجع كامل</button>`}</div>`;
       }).join('') : '<div class="muted">لا توجد مبيعات اليوم بعد.</div>';
     }
 
@@ -2081,18 +2081,38 @@ input,select,textarea{border-radius:14px;border:1px solid #E3DCC9;background:#FF
     }
 
     function cancelSale(id) {
-      if (currentRole === 'employee') { showToast('صلاحية إلغاء المبيعات متاحة للمالك والمدير فقط.'); return; }
-      const sale = sales.find(x => x.id === id);
-      if (!sale || !confirm('إلغاء هذا البيع وإرجاع الكميات للمخزون؟ سيتم أيضاً حذف رصيد هذه الفاتورة وسجل دفعاتها.')) return;
-      const oldMeds = medicines.map(m => ({ ...m }));
-      const oldSales = sales.slice();
-      medicines = medicines.map(m => { const it = sale.items.find(i => i.id === m.id); return it ? restoreSaleLots(m, it) : m; });
-      sales = sales.filter(x => x.id !== id);
-      if (!saveSales()) { sales = oldSales; medicines = oldMeds; return; }
-      if (!saveMedicines()) { sales = oldSales; medicines = oldMeds; saveSales(); return; }
-      reverseSaleAccounting(sale);
-      renderDebts();
-      showToast('تم إلغاء البيع وإرجاع الكميات.');
+      const sale = sales.find(x => String(x.id) === String(id));
+      if (!sale) return showToast('لم يتم العثور على الفاتورة.');
+      if (sale.status === 'cancelled') return showToast('هذه الفاتورة ملغاة ومسجلة مسبقاً.');
+      const reason = prompt('سبب إلغاء الفاتورة / إرجاع كامل البضاعة (إجباري):');
+      if (reason === null) return;
+      if (!reason.trim()) return showToast('يجب تسجيل سبب الإلغاء أو المرتجع.');
+      if (!confirm('تأكيد إلغاء الفاتورة وإرجاع جميع الكميات إلى المخزون؟\nسيتم الاحتفاظ بالفاتورة في السجل وعدم حذفها.')) return;
+      const oldMeds = JSON.parse(JSON.stringify(medicines));
+      const oldSales = JSON.parse(JSON.stringify(sales));
+      const now = new Date().toISOString();
+      try {
+        medicines = medicines.map(m => {
+          const it = (sale.items || []).find(i => String(i.id) === String(m.id));
+          return it ? restoreSaleLots(m, it) : m;
+        });
+        sale.status = 'cancelled';
+        sale.cancelledAt = now;
+        sale.cancelledBy = auth && auth.currentUser ? auth.currentUser.uid : '';
+        sale.cancelledByRole = currentRole || '';
+        sale.cancellationReason = reason.trim();
+        sale.returnType = 'full';
+        sale.returnedItems = (sale.items || []).map(i => ({ id:i.id, name:i.name, qty:Number(i.qty)||0 }));
+        if (!saveMedicines()) throw new Error('تعذر حفظ تحديث المخزون.');
+        if (!saveSales()) throw new Error('تعذر حفظ سجل إلغاء الفاتورة.');
+        if (['owner','manager'].includes(currentRole)) reverseSaleAccounting(sale);
+        renderDebts(); renderSell(); renderDashboard();
+        showToast('تم إلغاء الفاتورة وإرجاع كامل البضاعة. حُفظت العملية في سجل التدقيق.');
+      } catch (e) {
+        medicines = oldMeds; sales = oldSales;
+        saveMedicines(); saveSales();
+        showToast('لم يكتمل الإلغاء: ' + (e.message || 'خطأ غير معروف'));
+      }
     }
 
     function openReceive(id) {
