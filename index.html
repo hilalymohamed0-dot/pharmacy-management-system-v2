@@ -209,6 +209,12 @@
       font-size:12px; display:none; max-width:90%; text-align:center;
     }
     .backup-row { display:flex; flex-wrap:wrap; gap:8px; margin-top:12px; }
+    .sell-tools{align-items:center;margin:8px 0 10px;gap:7px}
+    .sell-tools .tag{margin-inline-start:auto}
+    .sell-hit .sell-meta{display:block;color:var(--muted);font-size:11px;line-height:1.7;margin-top:3px}
+    .sell-hit .last-price{display:block;color:var(--gold);font-size:10px;margin-top:2px}
+    .sell-hit:disabled{cursor:not-allowed}
+    @media(max-width:520px){.sell-toolbar{display:grid;grid-template-columns:1fr auto}.sell-tools button{flex:1}.sell-tools .tag{width:100%;text-align:center;margin:0}}
     .sell-hit { display:flex; justify-content:space-between; align-items:center; gap:10px; width:100%; text-align:right;
       background:white; border:1px solid var(--line); border-radius:12px; padding:11px 12px; color:var(--ink); }
     .sell-hit:disabled { opacity:.5; }
@@ -601,9 +607,15 @@ input,select,textarea{border-radius:14px;border:1px solid #E3DCC9;background:#FF
 
     <section class="page" id="page-sell">
       <div class="section-heading"><h2>البيع</h2><span class="muted" id="sellToday"></span></div>
-      <div class="toolbar">
-        <input id="sellSearch" type="search" placeholder="امسح الباركود أو اكتب اسم الدواء..." autocomplete="off" oninput="renderSellResults()" onkeydown="sellKey(event)">
-        <button class="btn secondary" onclick="startScanner('sell')">📷</button>
+      <div class="notice" style="margin-bottom:10px"><b>نسخة اختبار شاشة البيع V1</b><br>جرّب البحث بالاسم أو المادة الفعالة أو الباركود، والحاسبة السريعة، وعرض آخر سعر بيع ورصيد الزبون. لا تستخدمها على بيانات صيدلية تشغيلية قبل اختبارها ببيانات تجريبية.</div>
+      <div class="toolbar sell-toolbar">
+        <input id="sellSearch" type="search" placeholder="اسم الدواء أو المادة الفعالة أو الباركود..." autocomplete="off" oninput="renderSellResults()" onkeydown="sellKey(event)">
+        <button class="btn secondary" type="button" onclick="startScanner('sell')" title="مسح الباركود">📷</button>
+      </div>
+      <div class="actions sell-tools">
+        <button class="btn secondary small" type="button" onclick="openQuickCalculator()">🧮 حاسبة سريعة</button>
+        <button class="btn secondary small" type="button" onclick="openAddForm()">＋ إضافة صنف جديد</button>
+        <span class="tag" id="pendingInvoiceCount">فاتورة نشطة: 1</span>
       </div>
       <div class="list" id="sellResults"></div>
       <div class="card" style="margin-top:14px">
@@ -1021,11 +1033,21 @@ input,select,textarea{border-radius:14px;border:1px solid #E3DCC9;background:#FF
       </div>
       <div class="form-grid">
         <div class="field full"><label for="checkoutMethod">طريقة الدفع</label><select id="checkoutMethod" onchange="toggleCreditFields()"><option value="cash">نقدي</option><option value="credit">آجل / دين</option></select></div>
-        <div class="field full" id="customerNameField" style="display:none"><label for="checkoutCustomer">اسم الزبون *</label><input id="checkoutCustomer" maxlength="100" placeholder="اسم الزبون"></div>
+        <div class="field full" id="customerNameField" style="display:none"><label for="checkoutCustomer">اسم الزبون *</label><input id="checkoutCustomer" maxlength="100" placeholder="اسم الزبون" oninput="updateCheckoutCustomerBalance()"><div id="checkoutCustomerBalance" class="notice" style="display:none;margin-top:7px"></div></div>
         <div class="field full" id="customerPhoneField" style="display:none"><label for="checkoutPhone">رقم الهاتف (اختياري)</label><input id="checkoutPhone" maxlength="30" inputmode="tel" placeholder="رقم هاتف الزبون"></div>
         <div class="field full" id="initialPaymentField" style="display:none"><label for="checkoutPaid">المبلغ المدفوع الآن (ل.س جديدة)</label><input id="checkoutPaid" type="number" min="0" step="any" inputmode="decimal" value="0"></div>
       </div>
       <div class="form-actions"><button class="btn light" onclick="closeCheckout()">رجوع</button><button class="btn" onclick="confirmCheckout()">تأكيد البيع</button></div>
+    </div>
+  </div>
+
+  <div class="modal" id="quickCalculatorModal">
+    <div class="modal-box">
+      <div class="modal-head"><h2>🧮 الحاسبة السريعة</h2><button class="icon-btn" type="button" onclick="closeQuickCalculator()">✕</button></div>
+      <div class="field"><label for="quickCalcExpression">العملية الحسابية</label><input id="quickCalcExpression" inputmode="decimal" placeholder="مثال: 12500 + 3500" onkeydown="if(event.key==='Enter')calculateQuickExpression()"></div>
+      <div class="card" style="margin:10px 0"><div class="muted">النتيجة</div><div class="stat-value" id="quickCalcResult">—</div></div>
+      <div class="form-actions"><button class="btn light" type="button" onclick="closeQuickCalculator()">إغلاق</button><button class="btn" type="button" onclick="calculateQuickExpression()">احسب</button></div>
+      <p class="muted" style="font-size:11px;margin-top:8px">حاسبة مستقلة؛ لا تغيّر أسعار الأصناف أو إجمالي الفاتورة.</p>
     </div>
   </div>
 
@@ -1678,10 +1700,10 @@ input,select,textarea{border-radius:14px;border:1px solid #E3DCC9;background:#FF
     function findSellMatches(q) {
       const n = norm(q);
       if (!n) return [];
-      return medicines.filter(m => norm(m.name).includes(n) || norm(getBarcodes(m).join(' ')).includes(n))
+      return medicines.filter(m => norm(m.name).includes(n) || norm(m.activeIngredient || '').includes(n) || norm(getBarcodes(m).join(' ')).includes(n))
         .sort((a, b) => {
-          const as = norm(a.name).startsWith(n) ? 0 : 1, bs = norm(b.name).startsWith(n) ? 0 : 1;
-          return as - bs || String(a.name).localeCompare(String(b.name));
+          const score = m => norm(m.name).startsWith(n) ? 0 : (norm(m.activeIngredient || '').startsWith(n) ? 1 : 2);
+          return score(a) - score(b) || String(a.name).localeCompare(String(b.name));
         });
     }
 
@@ -1692,6 +1714,50 @@ input,select,textarea{border-radius:14px;border:1px solid #E3DCC9;background:#FF
         .filter(m => m.id !== medicine.id && norm(m.category || '') === category && Number(m.quantity || 0) > 0)
         .sort((a, b) => Number(b.quantity || 0) - Number(a.quantity || 0))
         .slice(0, 4);
+    }
+
+    function getLastSellingPrice(medicineId) {
+      const history = sales.filter(s => Array.isArray(s.items) && s.items.some(i => String(i.id) === String(medicineId)))
+        .sort((a,b) => new Date(b.date || 0) - new Date(a.date || 0));
+      if (!history.length) return null;
+      const item = history[0].items.find(i => String(i.id) === String(medicineId));
+      return item ? { price:Number(item.price || 0), date:history[0].date } : null;
+    }
+
+    function customerOutstandingBalance(name) {
+      const key = norm(name);
+      if (!key) return 0;
+      return customerSales().filter(s => norm(s.customerName) === key)
+        .reduce((sum,s) => sum + Math.max(0,Number(s.remaining || 0)),0);
+    }
+
+    function updateCheckoutCustomerBalance() {
+      const name = document.getElementById('checkoutCustomer')?.value || '';
+      const box = document.getElementById('checkoutCustomerBalance');
+      if (!box) return;
+      if (!name.trim()) { box.style.display='none'; box.textContent=''; return; }
+      const balance = customerOutstandingBalance(name);
+      box.style.display='block';
+      box.textContent = balance > 0 ? 'الرصيد المستحق سابقاً لهذا الزبون: ' + money(balance) : 'لا يوجد رصيد مستحق مسجل لهذا الاسم.';
+    }
+
+    function openQuickCalculator() {
+      document.getElementById('quickCalcExpression').value='';
+      document.getElementById('quickCalcResult').textContent='—';
+      document.getElementById('quickCalculatorModal').classList.add('show');
+      setTimeout(() => document.getElementById('quickCalcExpression').focus(),50);
+    }
+    function closeQuickCalculator(){ document.getElementById('quickCalculatorModal').classList.remove('show'); }
+    function calculateQuickExpression(){
+      const raw=document.getElementById('quickCalcExpression').value.trim();
+      if(!raw) return showToast('أدخل عملية حسابية أولاً.');
+      if(!/^[0-9+\-*/().%\s]+$/.test(raw)) return showToast('استخدم الأرقام والعمليات الحسابية فقط.');
+      try {
+        const normalized=raw.replace(/(\d+(?:\.\d+)?)\s*%/g,'($1/100)');
+        const result=Function('"use strict";return ('+normalized+')')();
+        if(!Number.isFinite(result)) throw new Error('invalid');
+        document.getElementById('quickCalcResult').textContent=money(result);
+      } catch(e){ showToast('العملية الحسابية غير صحيحة.'); }
     }
 
     function renderSellResults() {
@@ -1711,9 +1777,12 @@ input,select,textarea{border-radius:14px;border:1px solid #E3DCC9;background:#FF
               <button class="btn small" onclick="addToCart('${safeText(a.id)}', true)">إضافة البديل</button>
             </div>`).join('')}
           </div>` : (out ? '<div class="muted" style="padding:4px 8px 8px">لا توجد بدائل متوفرة ضمن التصنيف نفسه.</div>' : '');
+        const last = getLastSellingPrice(m.id);
+        const ingredient = m.activeIngredient ? '<span class="sell-meta">المادة الفعالة: ' + safeText(m.activeIngredient) + (m.strength ? ' · ' + safeText(m.strength) : '') + '</span>' : '';
+        const lastHtml = last ? '<span class="last-price">آخر سعر بيع: ' + money(last.price) + '</span>' : '';
         return `<div>
           <button class="sell-hit" ${out ? 'disabled' : ''} onclick="addToCart('${safeText(m.id)}', true)">
-            <span><b>${safeText(m.name)}</b><br><span class="muted">${out ? 'نفد من المخزون' : 'المتوفر: ' + number(m.quantity)}${(sortedAvailableLots(m).find(x => x.expiryDate)?.expiryDate) ? ' · أقرب صلاحية: ' + safeText(sortedAvailableLots(m).find(x => x.expiryDate).expiryDate) : ''}</span>${m.shelf ? '<br><span class="tag shelf">📍 ' + safeText(m.shelf) + '</span>' : ''}</span>
+            <span><b>${safeText(m.name)}</b>${ingredient}<span class="sell-meta">${out ? 'نفد من المخزون' : 'المتوفر: ' + number(m.quantity)}${(sortedAvailableLots(m).find(x => x.expiryDate)?.expiryDate) ? ' · أقرب صلاحية: ' + safeText(sortedAvailableLots(m).find(x => x.expiryDate).expiryDate) : ''}</span>${lastHtml}${m.shelf ? '<span class="sell-meta">📍 ' + safeText(m.shelf) + '</span>' : ''}</span>
             <span class="price">${money(m.salePrice)}</span>
           </button>${alternativesHtml}</div>`;
       }).join('');
@@ -1792,6 +1861,8 @@ input,select,textarea{border-radius:14px;border:1px solid #E3DCC9;background:#FF
         }).join('') + `<div class="cart-total"><span>الإجمالي</span><span>${money(cartTotal())}</span></div>
           <div class="form-actions"><button class="btn light" onclick="clearCart()">تفريغ</button><button class="btn" onclick="completeSale()">✔ إتمام البيع</button></div>`;
       }
+      const pendingLabel = document.getElementById('pendingInvoiceCount');
+      if (pendingLabel) pendingLabel.textContent = 'فاتورة نشطة: 1';
       const ts = todaySales();
       document.getElementById('sellToday').textContent = 'اليوم: ' + money(ts.reduce((t, x) => t + Number(x.total || 0), 0));
       document.getElementById('salesCount').textContent = number(ts.length) + ' عملية';
@@ -1813,6 +1884,8 @@ input,select,textarea{border-radius:14px;border:1px solid #E3DCC9;background:#FF
       }
       document.getElementById('checkoutMethod').value = 'cash';
       document.getElementById('checkoutCustomer').value = '';
+      document.getElementById('checkoutCustomerBalance').style.display = 'none';
+      document.getElementById('checkoutCustomerBalance').textContent = '';
       document.getElementById('checkoutPhone').value = '';
       document.getElementById('checkoutPaid').value = '0';
       document.getElementById('discountType').value = 'amount';
