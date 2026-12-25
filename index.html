@@ -1309,6 +1309,11 @@ input,select,textarea{border-radius:14px;border:1px solid #E3DCC9;background:#FF
     }
 
     function showPage(page) {
+      // الموظف يعمل من شاشة البيع فقط؛ لا نكتفي بإخفاء الروابط بل نمنع التنقل البرمجي أيضاً.
+      if (currentRole === 'employee' && page !== 'sell') {
+        showToast('حساب الموظف مخصص لشاشة البيع فقط.');
+        return;
+      }
       if (page === 'accounting' && !['owner', 'manager'].includes(currentRole)) {
         showToast('المركز المالي متاح للمالك والمدير فقط.');
         return;
@@ -3763,6 +3768,11 @@ function clearWorkspaceSession() {
     if (kind !== 'cashCloses') K[kind].set([]);
   });
   if ($('platformAdminNav')) $('platformAdminNav').style.display = 'none';
+  // Restore normal navigation when the session ends or another account signs in.
+  document.querySelectorAll('.bottom-nav button[data-page]').forEach(el => { el.style.display = ''; });
+  if ($('accountingNav')) $('accountingNav').style.display = '';
+  if ($('intelligenceNav')) $('intelligenceNav').style.display = '';
+  if ($('page-home')) $('page-home').style.display = '';
 }
 
 function tenantCollection(kind) {
@@ -4133,10 +4143,16 @@ function checkGate() {
     clearTimeout(gateTimer);
     $('gateMsg').textContent = 'الصيدلية: ' + activePharmacyName + ' · الصلاحية: ' + currentRole;
     $('authGate').style.display = 'none';
+    const isEmployee = currentRole === 'employee';
+    // للموظف: إظهار زر البيع فقط وإخفاء الرئيسية وبقية أقسام التطبيق.
+    document.querySelectorAll('.bottom-nav button[data-page]').forEach(el => {
+      el.style.display = isEmployee ? (el.dataset.page === 'sell' ? '' : 'none') : '';
+    });
+    if ($('page-home')) $('page-home').style.display = isEmployee ? 'none' : '';
     const accountingNav = $('accountingNav');
-    if (accountingNav) accountingNav.style.display = currentRole === 'employee' ? 'none' : '';
+    if (accountingNav) accountingNav.style.display = isEmployee ? 'none' : '';
     const intelligenceNav = $('intelligenceNav');
-    if (intelligenceNav) intelligenceNav.style.display = currentRole === 'employee' ? 'none' : '';
+    if (intelligenceNav) intelligenceNav.style.display = isEmployee ? 'none' : '';
     const g = $('greetLine');
     if (g) {
       const h = new Date().getHours();
@@ -4144,6 +4160,8 @@ function checkGate() {
       g.textContent = (h < 12 ? '☀️ صباح الخير' : h < 18 ? '🌤️ مساء الخير' : '🌙 مساء الخير') + ' · ' + activePharmacyName + (roles[currentRole] ? ' · ' + roles[currentRole] : '');
     }
     renderEblaIntelligence();
+    // بعد اكتمال التحقق والمزامنة، افتح البيع مباشرةً للموظف فقط.
+    if (isEmployee) showPage('sell');
   }
 }
 
