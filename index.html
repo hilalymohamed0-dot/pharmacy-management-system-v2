@@ -2100,7 +2100,7 @@ input,select,textarea{border-radius:14px;border:1px solid #E3DCC9;background:#FF
         const updatedSales = oldSales.map(x => {
           if (String(x.id) !== String(id)) return x;
           return { ...x, status:'cancelled', cancelledAt:now,
-            cancelledBy:auth && auth.currentUser ? auth.currentUser.uid : '',
+            cancelledBy:(window.EBLA_AUTH_UID || ''),
             cancelledByRole:currentRole || '', cancellationReason:reason.trim(),
             returnType:'full', returnedItems:(x.items || []).map(i => ({id:i.id,name:i.name,qty:Number(i.qty)||0})) };
         });
