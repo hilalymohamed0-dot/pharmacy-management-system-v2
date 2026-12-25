@@ -1271,10 +1271,11 @@ input,select,textarea{border-radius:14px;border:1px solid #E3DCC9;background:#FF
       let localSaved = true;
       try { localStorage.setItem(STORAGE_KEY, JSON.stringify(medicines)); }
       catch (error) { localSaved = false; }
-      renderDashboard();
-      renderInventory();
-      renderSell();
-      renderReports();
+      // UI refresh is best-effort; it must not make a successful save look failed.
+      try { renderDashboard(); } catch (e) { console.warn('dashboard refresh:', e); }
+      try { renderInventory(); } catch (e) { console.warn('inventory refresh:', e); }
+      try { renderSell(); } catch (e) { console.warn('sales refresh:', e); }
+      try { renderReports(); } catch (e) { console.warn('reports refresh:', e); }
       if (!localSaved) showToast('تعذر حفظ نسخة محلية؛ ستتم محاولة مزامنة الأدوية مع سحابة الصيدلية.');
       return true;
     }
@@ -2092,27 +2093,35 @@ input,select,textarea{border-radius:14px;border:1px solid #E3DCC9;background:#FF
       const oldSales = JSON.parse(JSON.stringify(sales));
       const now = new Date().toISOString();
       try {
-        medicines = medicines.map(m => {
+        const updatedMedicines = oldMeds.map(m => {
           const it = (sale.items || []).find(i => String(i.id) === String(m.id));
           return it ? restoreSaleLots(m, it) : m;
         });
-        sale.status = 'cancelled';
-        sale.cancelledAt = now;
-        sale.cancelledBy = auth && auth.currentUser ? auth.currentUser.uid : '';
-        sale.cancelledByRole = currentRole || '';
-        sale.cancellationReason = reason.trim();
-        sale.returnType = 'full';
-        sale.returnedItems = (sale.items || []).map(i => ({ id:i.id, name:i.name, qty:Number(i.qty)||0 }));
+        const updatedSales = oldSales.map(x => {
+          if (String(x.id) !== String(id)) return x;
+          return { ...x, status:'cancelled', cancelledAt:now,
+            cancelledBy:auth && auth.currentUser ? auth.currentUser.uid : '',
+            cancelledByRole:currentRole || '', cancellationReason:reason.trim(),
+            returnType:'full', returnedItems:(x.items || []).map(i => ({id:i.id,name:i.name,qty:Number(i.qty)||0})) };
+        });
+        // Persist both datasets before updating the live UI. A rendering error must
+        // never undo a successfully recorded cancellation.
+        medicines = updatedMedicines;
+        sales = updatedSales;
         if (!saveMedicines()) throw new Error('تعذر حفظ تحديث المخزون.');
         if (!saveSales()) throw new Error('تعذر حفظ سجل إلغاء الفاتورة.');
-        if (['owner','manager'].includes(currentRole)) reverseSaleAccounting(sale);
-        renderDebts(); renderSell(); renderDashboard();
-        showToast('تم إلغاء الفاتورة وإرجاع كامل البضاعة. حُفظت العملية في سجل التدقيق.');
+        if (['owner','manager'].includes(currentRole)) reverseSaleAccounting(sales.find(x => String(x.id) === String(id)));
       } catch (e) {
         medicines = oldMeds; sales = oldSales;
-        saveMedicines(); saveSales();
-        showToast('لم يكتمل الإلغاء: ' + (e.message || 'خطأ غير معروف'));
+        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(medicines)); } catch (_) {}
+        try { localStorage.setItem(SALES_KEY, JSON.stringify(sales)); } catch (_) {}
+        try { renderSell(); renderInventory(); renderDashboard(); } catch (_) {}
+        showToast('تعذر حفظ الإلغاء: ' + (e.code || e.message || 'خطأ غير معروف'));
+        return;
       }
+      // Refresh separately from the transaction so UI refresh cannot roll back data.
+      try { renderDebts(); renderSell(); renderDashboard(); renderInventory(); renderReports(); } catch (e) { console.warn('EBLA cancellation refresh:', e); }
+      showToast('تم إلغاء الفاتورة وإرجاع كامل البضاعة. حُفظت العملية في سجل التدقيق.');
     }
 
     function openReceive(id) {
@@ -3009,6 +3018,7 @@ input,select,textarea{border-radius:14px;border:1px solid #E3DCC9;background:#FF
       if(!['owner','manager'].includes(currentRole) || !Array.isArray(rows)) return;
       rows.forEach(sale=>{
         if(!sale || !sale.id) return;
+        if (sale.status === 'cancelled') { reverseSaleAccounting(sale); return; }
         postSaleAccounting(sale);
         (Array.isArray(sale.payments)?sale.payments:[]).forEach(payment=>postDebtCollectionAccounting(sale,payment));
       });
