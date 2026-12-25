@@ -1873,7 +1873,7 @@ input,select,textarea{border-radius:14px;border:1px solid #E3DCC9;background:#FF
         const t = new Date(x.date).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
         return `<div class="sale-row"><b>${t}</b> · <b>${money(x.total)}</b>${Number(x.discountAmount || 0) > 0 ? `<div class="muted">قبل الخصم: ${money(x.subtotal ?? x.total + x.discountAmount)} · الخصم: ${money(x.discountAmount)}</div>` : ''}<br>${x.items.map(i => safeText(i.name) + ' × ' + number(i.qty)).join('، ')}
           <br><button class="btn secondary small" style="margin-top:6px" onclick="printSaleReceipt('${safeText(x.id)}')">🧾 طباعة / حفظ الوصل PDF</button>
-          ${currentRole !== 'employee' ? `<button class="btn danger small" style="margin-top:6px" onclick="cancelSale('${safeText(x.id)}')">إلغاء البيع وإرجاع الكمية</button>` : ''}</div>`;
+          <button class="btn danger small" style="margin-top:6px" onclick="cancelSale('${safeText(x.id)}')">إلغاء البيع وإرجاع الكمية</button></div>`;
       }).join('') : '<div class="muted">لا توجد مبيعات اليوم بعد.</div>';
     }
 
