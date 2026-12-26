@@ -518,7 +518,7 @@ input,select,textarea{border-radius:14px;border:1px solid #E3DCC9;background:#FF
 .ebla-shortcut-launcher{position:fixed;z-index:900;left:16px;bottom:calc(94px + env(safe-area-inset-bottom));width:45px;height:45px;border:1px solid #cfe5de;border-radius:15px;background:#fff;color:#087f75;box-shadow:0 8px 24px #173b3b20;font-size:20px;display:none;align-items:center;justify-content:center;cursor:pointer}
 .ebla-shortcut-drawer{position:fixed;z-index:1200;left:14px;bottom:calc(148px + env(safe-area-inset-bottom));width:min(310px,calc(100vw - 28px));padding:14px;border:1px solid #dceae5;border-radius:18px;background:#fff;box-shadow:0 18px 55px #183d3426;display:none;color:#243b36}
 .ebla-shortcut-drawer.show{display:block}.ebla-shortcut-drawer-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}.ebla-shortcut-drawer-head b{font-size:14px}.ebla-shortcut-drawer-head button,.ebla-shortcut-modal-head>button{border:0;background:#f1f6f4;border-radius:10px;width:32px;height:32px;color:#45615a;font-size:16px}
-.ebla-shortcut-drawer-items{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.ebla-shortcut-drawer-items button{border:1px solid #e4eeea;background:#f9fcfb;border-radius:12px;padding:11px 8px;color:#31534a;text-align:right;font-size:11px;display:flex;align-items:center;gap:7px}.ebla-shortcut-drawer-items button i{font-style:normal;font-size:18px}.ebla-shortcut-manage-link{width:100%;margin-top:10px;border:0;border-top:1px solid #edf2ef;padding:12px 4px 2px;background:transparent;color:#087f75;font-weight:700;text-align:right;font-size:11px}
+.ebla-shortcut-drawer-items{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.ebla-shortcut-drawer-items button{border:1px solid #e4eeea;background:#f9fcfb;border-radius:12px;padding:11px 8px;color:#31534a;text-align:right;font-size:11px;display:flex;align-items:center;gap:7px}.ebla-shortcut-drawer-items button i{font-style:normal;font-size:18px}.ebla-shortcut-key{display:inline-flex;align-items:center;justify-content:center;min-width:27px;height:24px;padding:0 5px;border:1px solid #b8d5ca;border-bottom-width:2px;border-radius:7px;background:#fff;color:#087f75;font:800 10px/1 system-ui;direction:ltr;white-space:nowrap}.ebla-shortcut-choice .ebla-shortcut-key{margin-inline-start:auto}.ebla-shortcut-choice .ebla-choice-label{min-width:0}.ebla-shortcut-manage-link{width:100%;margin-top:10px;border:0;border-top:1px solid #edf2ef;padding:12px 4px 2px;background:transparent;color:#087f75;font-weight:700;text-align:right;font-size:11px}
 .ebla-shortcut-modal{position:fixed;z-index:3000;inset:0;background:#102d2780;display:none;align-items:center;justify-content:center;padding:16px}.ebla-shortcut-modal.show{display:flex}.ebla-shortcut-dialog{width:min(560px,100%);max-height:min(86vh,760px);overflow:auto;background:#fff;color:#263b36;border-radius:22px;padding:20px;box-shadow:0 24px 70px #102d2740}.ebla-shortcut-modal-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}.ebla-shortcut-modal-head small{color:#087f75;font-weight:800;letter-spacing:1px;font-size:9px}.ebla-shortcut-modal-head h2{margin:5px 0;font-size:20px}.ebla-shortcut-modal-head p{margin:0;color:#7a8c86;font-size:11px}.ebla-shortcut-note{margin:15px 0;padding:11px 12px;border-radius:12px;background:#eff8f4;color:#477168;font-size:11px;line-height:1.8}.ebla-shortcut-choices{display:grid;gap:8px}.ebla-shortcut-choice{display:flex;align-items:center;gap:10px;padding:10px;border:1px solid #e6eeea;border-radius:12px}.ebla-shortcut-choice input{width:17px;height:17px;accent-color:#087f75}.ebla-shortcut-choice .ebla-choice-icon{width:34px;height:34px;display:grid;place-items:center;border-radius:10px;background:#edf7f3;font-size:17px}.ebla-shortcut-choice .ebla-choice-label{flex:1;display:grid;gap:2px}.ebla-shortcut-choice b{font-size:12px}.ebla-shortcut-choice small{font-size:10px;color:#84938d}.ebla-shortcut-choice .ebla-order{display:flex;gap:4px}.ebla-shortcut-choice .ebla-order button{width:27px;height:27px;border:1px solid #e1ebe6;border-radius:8px;background:#fff;color:#55756a}.ebla-shortcut-modal-actions{display:flex;align-items:center;gap:8px;margin-top:16px}.ebla-shortcut-modal-actions>span{flex:1}.ebla-shortcut-modal-actions .btn{font-size:11px;padding:10px 13px}
 [data-theme="dark"] .ebla-shortcut-launcher,[data-theme="dark"] .ebla-shortcut-drawer,[data-theme="dark"] .ebla-shortcut-dialog{background:#16211e;color:#e5efeb;border-color:#30433c}[data-theme="dark"] .ebla-shortcut-drawer-items button,[data-theme="dark"] .ebla-shortcut-choice{background:#1b2b26;color:#e5efeb;border-color:#30433c}[data-theme="dark"] .ebla-shortcut-note{background:#1b352d;color:#b8d7ca}[data-theme="dark"] .ebla-shortcut-modal-head p,[data-theme="dark"] .ebla-shortcut-choice small{color:#a0b5ac}
 @media(max-width:760px){.dash-quick-head{align-items:flex-start}.dash-quick-head .dash-link{font-size:10px}.ebla-shortcut-dialog{padding:16px;border-radius:18px}.ebla-shortcut-modal-actions{flex-wrap:wrap}.ebla-shortcut-modal-actions>span{display:none}.ebla-shortcut-modal-actions button{flex:1}}
@@ -1080,7 +1080,7 @@ input,select,textarea{border-radius:14px;border:1px solid #E3DCC9;background:#FF
   <div class="ebla-shortcut-modal" id="eblaShortcutModal" role="dialog" aria-modal="true" aria-labelledby="eblaShortcutTitle">
     <div class="ebla-shortcut-dialog">
       <div class="ebla-shortcut-modal-head"><div><small>EBLA PERSONAL WORKSPACE</small><h2 id="eblaShortcutTitle">تخصيص اختصاراتي</h2><p>هذه الاختصارات خاصة بحسابك على هذا الجهاز فقط.</p></div><button type="button" onclick="closeShortcutManager()" aria-label="إغلاق">✕</button></div>
-      <div class="ebla-shortcut-note">اختر ما تحتاجه، ثم رتّب العناصر من خلال زري الأعلى والأسفل. لن تتغير اختصارات أي مستخدم أو جهاز آخر.</div>
+      <div class="ebla-shortcut-note">اختر ما تحتاجه، ثم رتّب العناصر من خلال زري الأعلى والأسفل. أول 8 اختصارات تحصل تلقائياً على المفاتيح F1 إلى F8 حسب ترتيبها. يمكنك تغيير ترتيبها متى شئت. لن تتغير اختصارات أي مستخدم أو جهاز آخر. <b>ملاحظة:</b> قد يحتفظ المتصفح ببعض مفاتيح F لوظائفه الخاصة.</div>
       <div id="eblaShortcutChoices" class="ebla-shortcut-choices"></div>
       <div class="ebla-shortcut-modal-actions"><button class="btn light" type="button" onclick="resetPersonalShortcuts()">استعادة الافتراضي</button><span></span><button class="btn" type="button" onclick="savePersonalShortcuts()">حفظ اختصاراتي</button></div>
     </div>
@@ -4880,20 +4880,21 @@ $('logoutBtn').onclick = async () => {
   function read(){try{const v=JSON.parse(localStorage.getItem(identity())||'null');if(Array.isArray(v)){const allowed=available().map(x=>x.id);return v.filter((id,i)=>allowed.includes(id)&&v.indexOf(id)===i)}}catch(e){}return DEFAULTS.filter(id=>available().some(o=>o.id===id));}
   function save(list){try{localStorage.setItem(identity(),JSON.stringify(list));return true}catch(e){return false}}
   function run(id){const item=OPTIONS.find(x=>x.id===id);if(!item)return;if(item.roles&&!item.roles.includes(window.currentRole||'')){if(typeof showToast==='function')showToast('هذا القسم غير متاح حسب صلاحيات حسابك.');return}if(id==='add-medicine'){toggleShortcutDrawer(false);if(typeof openAddForm==='function')openAddForm();return}if(item.type==='page'&&typeof showPage==='function')showPage(id);toggleShortcutDrawer(false)}
-  function buttonMarkup(item){return '<button type="button" onclick="runPersonalShortcut(\''+item.id+'\')"><i>'+item.icon+'</i><span><b>'+item.label+'</b><small>'+item.desc+'</small></span><em>←</em></button>'}
+  function keyBadge(index){return index>=0&&index<8?'<kbd class="ebla-shortcut-key">F'+(index+1)+'</kbd>':''}
+  function buttonMarkup(item,index){return '<button type="button" onclick="runPersonalShortcut(\''+item.id+'\')"><i>'+item.icon+'</i><span><b>'+item.label+'</b><small>'+item.desc+'</small></span>'+keyBadge(index)+'<em>←</em></button>'}
   function render(){
     const list=read(), opts=available();
     const home=document.getElementById('eblaPersonalShortcuts');
-    if(home){home.innerHTML=list.map(id=>opts.find(x=>x.id===id)).filter(Boolean).map(buttonMarkup).join('')||'<div class="dash-empty">لم تضف اختصارات بعد. اختر «تخصيص اختصاراتي» لإضافة ما تحتاجه.</div>';
+    if(home){home.innerHTML=list.map(id=>opts.find(x=>x.id===id)).filter(Boolean).map((item,index)=>buttonMarkup(item,index)).join('')||'<div class="dash-empty">لم تضف اختصارات بعد. اختر «تخصيص اختصاراتي» لإضافة ما تحتاجه.</div>';
       home.insertAdjacentHTML('beforeend','<button type="button" class="ebla-add-shortcut-tile" onclick="openShortcutManager()"><i>＋</i><span><b>إضافة اختصار</b><small>خصّص مساحة عملك</small></span><em>＋</em></button>');}
     const drawer=document.getElementById('eblaShortcutDrawerItems');
-    if(drawer)drawer.innerHTML=list.map(id=>opts.find(x=>x.id===id)).filter(Boolean).map(x=>'<button type="button" onclick="runPersonalShortcut(\''+x.id+'\')"><i>'+x.icon+'</i>'+x.label+'</button>').join('')||'<div class="dash-empty">لا توجد اختصارات محددة.</div>';
+    if(drawer)drawer.innerHTML=list.map(id=>opts.find(x=>x.id===id)).filter(Boolean).map((x,index)=>'<button type="button" onclick="runPersonalShortcut(\''+x.id+'\')"><i>'+x.icon+'</i><span>'+x.label+'</span>'+keyBadge(index)+'</button>').join('')||'<div class="dash-empty">لا توجد اختصارات محددة.</div>';
     const launcher=document.getElementById('eblaShortcutLauncher');
     const active=document.querySelector('.page.active');
     if(launcher)launcher.style.display=active&&active.id!=='page-home'?'flex':'none';
   }
   function openManager(){draft=read();renderChoices();const m=document.getElementById('eblaShortcutModal');if(m)m.classList.add('show')}
-  function renderChoices(){const box=document.getElementById('eblaShortcutChoices');if(!box)return;box.innerHTML=available().map(item=>{const checked=draft.includes(item.id);const pos=draft.indexOf(item.id);return '<div class="ebla-shortcut-choice"><input type="checkbox" '+(checked?'checked':'')+' aria-label="إضافة '+item.label+'" onchange="togglePersonalShortcut(\''+item.id+'\',this.checked)"><span class="ebla-choice-icon">'+item.icon+'</span><span class="ebla-choice-label"><b>'+item.label+'</b><small>'+item.desc+'</small></span><span class="ebla-order"><button type="button" title="تحريك للأعلى" '+(!checked||pos===0?'disabled':'')+' onclick="movePersonalShortcut(\''+item.id+'\',-1)">↑</button><button type="button" title="تحريك للأسفل" '+(!checked||pos===draft.length-1?'disabled':'')+' onclick="movePersonalShortcut(\''+item.id+'\',1)">↓</button></span></div>'}).join('')}
+  function renderChoices(){const box=document.getElementById('eblaShortcutChoices');if(!box)return;box.innerHTML=available().map(item=>{const checked=draft.includes(item.id);const pos=draft.indexOf(item.id);return '<div class="ebla-shortcut-choice"><input type="checkbox" '+(checked?'checked':'')+' aria-label="إضافة '+item.label+'" onchange="togglePersonalShortcut(\''+item.id+'\',this.checked)"><span class="ebla-choice-icon">'+item.icon+'</span><span class="ebla-choice-label"><b>'+item.label+'</b><small>'+item.desc+'</small></span>'+keyBadge(pos)+'<span class="ebla-order"><button type="button" title="تحريك للأعلى" '+(!checked||pos===0?'disabled':'')+' onclick="movePersonalShortcut(\''+item.id+'\',-1)">↑</button><button type="button" title="تحريك للأسفل" '+(!checked||pos===draft.length-1?'disabled':'')+' onclick="movePersonalShortcut(\''+item.id+'\',1)">↓</button></span></div>'}).join('')}
   window.runPersonalShortcut=run;
   window.openShortcutManager=openManager;
   window.closeShortcutManager=function(){const m=document.getElementById('eblaShortcutModal');if(m)m.classList.remove('show')};
@@ -4905,7 +4906,22 @@ $('logoutBtn').onclick = async () => {
   // Refresh when user/pharmacy identity is established and whenever navigation changes.
   const oldShowPage=window.showPage;
   if(typeof oldShowPage==='function')window.showPage=function(page){const result=oldShowPage.apply(this,arguments);setTimeout(render,0);if(page==='home')toggleShortcutDrawer(false);return result};
-  document.addEventListener('keydown',e=>{if(e.key==='Escape'){closeShortcutManager();toggleShortcutDrawer(false)}});
+  document.addEventListener('keydown',e=>{if(e.key==='Escape'){closeShortcutManager();toggleShortcutDrawer(false)}},true);
+  // Desktop function-key shortcuts follow each user's saved shortcut order (F1-F8).
+  document.addEventListener('keydown',e=>{
+    if(window.matchMedia&&window.matchMedia('(max-width:760px)').matches)return;
+    if(!/^F[1-8]$/.test(e.key)||e.altKey||e.ctrlKey||e.metaKey||e.shiftKey)return;
+    const target=e.target;
+    if(target&&((target.isContentEditable)||/^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName)))return;
+    const manager=document.getElementById('eblaShortcutModal');
+    if(manager&&manager.classList.contains('show'))return;
+    const list=read(), index=Number(e.key.slice(1))-1, id=list[index];
+    if(!id)return;
+    if(e.cancelable)e.preventDefault();
+    e.stopPropagation();
+    if(typeof e.stopImmediatePropagation==='function')e.stopImmediatePropagation();
+    run(id);
+  },true);
   document.addEventListener('click',e=>{const d=document.getElementById('eblaShortcutDrawer'),b=document.getElementById('eblaShortcutLauncher');if(d&&d.classList.contains('show')&&!d.contains(e.target)&&e.target!==b)toggleShortcutDrawer(false)});
   document.addEventListener('DOMContentLoaded',render);
   setTimeout(render,500);setTimeout(render,1800);
